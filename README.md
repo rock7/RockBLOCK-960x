@@ -389,7 +389,15 @@ void setup()
 }
 ```
 
-Any `Stream` works, including `SoftwareSerial`. See `examples/Basic/Basic.ino`.
+Any `Stream` works, including `SoftwareSerial`.
+
+| Sketch (in `examples/`) | What it does |
+| --- | --- |
+| `Basic` | Prints the modem's details. Any board |
+| `SendReceive` | 9604 on a Nano ESP32: powers the modem up through its charge enable and PWR_ON pins, sends one message, collects any MT messages, then switches the modem off. Uses credits |
+| `GnssPosition` | 9604 on a Nano ESP32: prints a GNSS fix every few seconds without blocking `loop()`. Can also send the first fix over SBD (off by default) |
+
+On the Nano ESP32, `Serial1` has to be given its pins: `Serial1.begin(115200, SERIAL_8N1, D0, D1)`.
 
 ## Using it in your own CMake project
 
