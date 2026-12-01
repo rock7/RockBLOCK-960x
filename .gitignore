@@ -2,3 +2,7 @@ build/
 .vscode/
 compile_commands.json
 __pycache__/
+
+# Personal and local-only files
+CLAUDE.local.md
+.claude/settings.local.json
