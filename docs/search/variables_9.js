@@ -1,8 +1,8 @@
 var searchData=
 [
-  ['pendingcmd_0',['pendingCmd',['../structatClient.html#a29ee94d0addf79f5b68c6ca570e55197',1,'atClient']]],
-  ['port_1',['port',['../structatClient.html#af83b6ce2c82b3f5166a44ceb5067c944',1,'atClient::port'],['../structatPortHandle.html#a1a40d68fca803b516ac9ef60b338918c',1,'atPortHandle::port']]],
-  ['porthandle_2',['portHandle',['../structrb960x.html#a0fdd27ec29d66435d3b67777dd715457',1,'rb960x']]],
-  ['prefix_3',['prefix',['../structatUrcEntry__t.html#ac76b7418429dea6e183ca5c9d8440abe',1,'atUrcEntry_t']]],
-  ['ptr_4',['ptr',['../structatPortHandle.html#a23ec719ed72bba49cf4a636564183336',1,'atPortHandle']]]
+  ['ondebug_0',['onDebug',['../structatClient.html#a50fe742bd3884acd48c61c1384023375',1,'atClient']]],
+  ['ondebuguserdata_1',['onDebugUserData',['../structatClient.html#a645f43dc0e685512f31c9fe9c64d4a91',1,'atClient']]],
+  ['online_2',['onLine',['../structatClient.html#a18d5ee6d12ccbabf9eddd0e85abef64e',1,'atClient']]],
+  ['onlineuserdata_3',['onLineUserData',['../structatClient.html#acfef1c8b66fea3684bad6d8a0eaf3043',1,'atClient']]],
+  ['ownsport_4',['ownsPort',['../structrb960x.html#a567e9b74e36979fd200053cd519714d6',1,'rb960x']]]
 ];

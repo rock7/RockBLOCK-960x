@@ -73,7 +73,9 @@ typedef enum
     RB960X_ERR_BUSY = -10,        /**< An asynchronous rb960xInitiateSessionAsync() is still running. */
     RB960X_ERR_PORT = -11,        /**< rb960xBegin() couldn't open the serial port (on Linux and macOS, errno says why). */
     RB960X_ERR_MT_UNREAD = -12,   /**< An MT message is waiting in the modem's MT buffer. Read it with rb960xReadMtBuffer() (or discard it with rb960xClearBuffers()) first: the next session would erase it. */
-    RB960X_ERR_NO_SIGNAL = -13    /**< The signal is below RB960X_MIN_SIGNAL_BARS, so a session isn't worth attempting yet. */
+    RB960X_ERR_NO_SIGNAL = -13,   /**< The signal is below RB960X_MIN_SIGNAL_BARS, so a session isn't worth attempting yet. */
+    RB960X_ERR_GNSS_OFF = -14,    /**< The GNSS receiver is off. Turn it on with rb960xGnssPowerOn(). */
+    RB960X_ERR_NO_FIX = -15       /**< rb960xGnssWaitForFix() timed out without a position fix. */
 } rb960xStatus_t;
 
 /** RockBLOCK model, detected from the ATI7 reply during rb960xInit(). */
@@ -224,6 +226,48 @@ typedef enum
     RB960X_BUFFER_MT = 1,         /**< The mobile-terminated (incoming) buffer. */
     RB960X_BUFFER_BOTH = 2        /**< Both buffers. */
 } rb960xBuffer_t;
+
+/**
+ * Kind of fix the GNSS receiver has. The values match the fixType field of
+ * the u-blox UBX-NAV-PVT message.
+ */
+typedef enum
+{
+    RB960X_GNSS_FIX_NONE = 0,               /**< No fix. */
+    RB960X_GNSS_FIX_DEAD_RECKONING = 1,     /**< Dead reckoning only (estimated, no satellites). */
+    RB960X_GNSS_FIX_2D = 2,                 /**< Latitude and longitude, but no altitude. */
+    RB960X_GNSS_FIX_3D = 3,                 /**< Latitude, longitude and altitude. */
+    RB960X_GNSS_FIX_GNSS_DEAD_RECKONING = 4,/**< Satellites combined with dead reckoning. */
+    RB960X_GNSS_FIX_TIME_ONLY = 5           /**< Time only, no position. */
+} rb960xGnssFixType_t;
+
+/**
+ * A position fix from the 9604's GNSS receiver. See rb960xGnssGetFix().
+ *
+ * Positions and accuracies are integers, so no floating point is needed:
+ * divide latitude and longitude by 10,000,000 for degrees.
+ */
+typedef struct
+{
+    bool valid;                     /**< The position (latitude, longitude, and altitude for a 3D fix) can be used. Check this first. */
+    rb960xGnssFixType_t fixType;    /**< Kind of fix. */
+    uint8_t satellites;             /**< Satellites used in the fix. */
+    int32_t latitude;               /**< Degrees x 10^7, north positive (e.g. 515074000 is 51.5074000 N). */
+    int32_t longitude;              /**< Degrees x 10^7, east positive. */
+    int32_t altitudeMm;             /**< Height above mean sea level, in mm. Only meaningful for a 3D fix. */
+    uint32_t horizontalAccuracyMm;  /**< Estimated horizontal accuracy, in mm. */
+    uint32_t verticalAccuracyMm;    /**< Estimated vertical accuracy, in mm. */
+    int32_t groundSpeedMmPerS;      /**< Speed over the ground, in mm/s. */
+    int32_t heading;                /**< Direction of motion, degrees x 10^5 (0 to 36,000,000, 0 = north). */
+    uint16_t pdop;                  /**< Position dilution of precision x 100 (lower is better). */
+    bool timeValid;                 /**< The UTC date and time below are valid. Can be true without a position fix. */
+    uint16_t year;                  /**< UTC year, e.g. 2026. */
+    uint8_t month;                  /**< UTC month, 1 to 12. */
+    uint8_t day;                    /**< UTC day of the month, 1 to 31. */
+    uint8_t hour;                   /**< UTC hour, 0 to 23. */
+    uint8_t minute;                 /**< UTC minute, 0 to 59. */
+    uint8_t second;                 /**< UTC second, 0 to 60 (60 for a leap second). */
+} rb960xGnssFix_t;
 
 struct rb960x;
 
@@ -406,6 +450,9 @@ rb960xStatus_t rb960xInit(rb960x_t *rb, const atPort_t *port,
  * The reset may undo the settings rb960xInit() made, so after a switch the
  * DTR option (AT&D), flow control (AT&K) and ring alert (AT+URING=1) are
  * set again. rb960xInit() also switches to RB960X_INIT_RAT.
+ *
+ * The reset also turns the GNSS receiver off. It isn't turned back on:
+ * call rb960xGnssPowerOn() again if you need it.
  *
  * @note Blocks while the module resets (up to about 20 probes of 100 ms
  *       each).
@@ -797,6 +844,118 @@ void rb960xSetRingCallback(rb960x_t *rb, rb960xRingCallback_t callback, void *us
  * @param[in,out] rb  Initialised context. Does nothing if NULL.
  */
 void rb960xProcess(rb960x_t *rb);
+
+
+/* ==========================================================================
+ * GNSS (9604 only)
+ *
+ * The 9604 has a u-blox M10 GNSS receiver built in. It works in both RAT
+ * modes and shares the Iridium antenna, so it needs the same clear view of
+ * the sky. It can't receive while the 9604 is transmitting to an Iridium
+ * satellite, but picks up again once the session ends.
+ *
+ * The receiver is off after power-up and after every module reset,
+ * including the one rb960xSwitchRat() does, so turn it on with
+ * rb960xGnssPowerOn() after any RAT switch.
+ *
+ * None of these functions start an SBD session or cost credits.
+ * ========================================================================== */
+
+/**
+ * @brief Turn the GNSS receiver on (AT+UGPS).
+ *
+ * Uses the satellite systems in RB960X_GNSS_SYSTEMS, with no assistance
+ * data. Returns straight away; the receiver then needs time to find
+ * satellites (see rb960xGnssWaitForFix()). Does nothing if it's already on.
+ *
+ * A running receiver draws extra power and stops the 9604 entering its
+ * lowest-power sleep, so turn it off with rb960xGnssPowerOff() between
+ * fixes if power matters.
+ *
+ * @param[in,out] rb  Initialised context.
+ *
+ * @return RB960X_OK,
+ *         RB960X_ERR_ARG if @p rb is NULL,
+ *         RB960X_ERR_INVALID_MODEL if the modem isn't a 9604,
+ *         RB960X_ERR_BUSY if an asynchronous session is running,
+ *         RB960X_ERR_PROTOCOL or RB960X_ERR_TIMEOUT.
+ */
+rb960xStatus_t rb960xGnssPowerOn(rb960x_t *rb);
+
+/**
+ * @brief Turn the GNSS receiver off (AT+UGPS=0).
+ *
+ * Does nothing if it's already off.
+ *
+ * @param[in,out] rb  Initialised context.
+ *
+ * @return As rb960xGnssPowerOn().
+ */
+rb960xStatus_t rb960xGnssPowerOff(rb960x_t *rb);
+
+/**
+ * @brief Check whether the GNSS receiver is on (AT+UGPS?).
+ *
+ * @param[in,out] rb  Initialised context.
+ * @param[out]    on  Set to true if the receiver is on.
+ *
+ * @return As rb960xGnssPowerOn(), plus RB960X_ERR_ARG if @p on is NULL.
+ */
+rb960xStatus_t rb960xGnssIsOn(rb960x_t *rb, bool *on);
+
+/**
+ * @brief Read the receiver's current fix.
+ *
+ * Asks the receiver for its latest navigation solution (a UBX-NAV-PVT poll
+ * through AT+UGUBX) and returns at once, without waiting for a better one.
+ * RB960X_OK means the receiver answered, not that it has a position: check
+ * @p fix->valid. Before the first fix, @p fix->satellites and
+ * @p fix->timeValid show how it's getting on.
+ *
+ * Call it as often as once a second to track position from your own loop,
+ * or use rb960xGnssWaitForFix() to block until there is a fix.
+ *
+ * @param[in,out] rb   Initialised context.
+ * @param[out]    fix  Filled in on RB960X_OK; zeroed otherwise.
+ *
+ * @return RB960X_OK,
+ *         RB960X_ERR_ARG if a pointer is NULL,
+ *         RB960X_ERR_INVALID_MODEL if the modem isn't a 9604,
+ *         RB960X_ERR_BUSY if an asynchronous session is running,
+ *         RB960X_ERR_GNSS_OFF if the receiver is off,
+ *         RB960X_ERR_PROTOCOL if the reply was malformed, or
+ *         RB960X_ERR_TIMEOUT.
+ */
+rb960xStatus_t rb960xGnssGetFix(rb960x_t *rb, rb960xGnssFix_t *fix);
+
+/**
+ * @brief Wait until the receiver has a valid fix.
+ *
+ * Calls rb960xGnssGetFix() every RB960X_GNSS_POLL_MS until
+ * @p fix->valid is true or @p timeoutMs runs out. A poll that fails (as
+ * the first ones can just after rb960xGnssPowerOn()) is retried too.
+ * Blocks the whole time;
+ * for a program that must keep running, call rb960xGnssGetFix() from your
+ * own loop instead. Ring alerts that arrive meanwhile are still recorded
+ * in rb960x_t::ringAlert.
+ *
+ * The receiver must already be on (rb960xGnssPowerOn()).
+ *
+ * @param[in,out] rb         Initialised context.
+ * @param[in]     timeoutMs  How long to wait, e.g.
+ *                           RB960X_GNSS_FIX_TIMEOUT_MS.
+ * @param[out]    fix        The last fix read. On RB960X_ERR_NO_FIX it
+ *                           holds the last (invalid) reading, so the
+ *                           satellite count and time are still available.
+ *
+ * @return RB960X_OK once there is a valid fix,
+ *         RB960X_ERR_NO_FIX if @p timeoutMs ran out first,
+ *         the last poll's error (e.g. RB960X_ERR_PROTOCOL) if the receiver
+ *         never answered a poll in that time, or
+ *         RB960X_ERR_ARG, RB960X_ERR_INVALID_MODEL, RB960X_ERR_BUSY or
+ *         RB960X_ERR_GNSS_OFF without polling.
+ */
+rb960xStatus_t rb960xGnssWaitForFix(rb960x_t *rb, uint32_t timeoutMs, rb960xGnssFix_t *fix);
 
 
 /* ==========================================================================

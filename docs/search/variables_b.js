@@ -1,13 +1,13 @@
 var searchData=
 [
-  ['serial_0',['serial',['../structrb960x.html#acdde401d9e8cc3426e60aa8f9335d88f',1,'rb960x']]],
-  ['sessioncb_1',['sessionCb',['../structrb960x.html#a3d752e031c64a9055dcbc771beef2ec9',1,'rb960x']]],
-  ['sessioncbuserdata_2',['sessionCbUserData',['../structrb960x.html#a41e137f931500fd57dc04f135c1d7e14',1,'rb960x']]],
-  ['sessioncount_3',['sessionCount',['../structrb960x.html#af272571ca1b3f092bc0911b18e3cd5e6',1,'rb960x']]],
-  ['sessionpending_4',['sessionPending',['../structrb960x.html#af88d2688541c05b20b8817c9f389b052',1,'rb960x']]],
-  ['sessionresp_5',['sessionResp',['../structrb960x.html#a5d1c590c610ac356e3a1870b3d62b821',1,'rb960x']]],
-  ['signalcb_6',['signalCb',['../structrb960x.html#a51c29e389850e0028930bfdab279cda6',1,'rb960x']]],
-  ['signalcbuserdata_7',['signalCbUserData',['../structrb960x.html#abc06f4be3b477f5c6a67623977d3b3dc',1,'rb960x']]],
-  ['signalpolled_8',['signalPolled',['../structrb960x.html#a3fbef1fb9fa47fac8ca45d7199f417d6',1,'rb960x']]],
-  ['sys_9',['sys',['../structatPortHandle.html#a0436a59dcfe638c1422432db146129e0',1,'atPortHandle']]]
+  ['ratmode_0',['ratMode',['../structrb960x.html#a4a7123175ca548808c6d7e6d0a5e0b95',1,'rb960x']]],
+  ['read_1',['read',['../structatPort.html#abf5cde2c7c122c366193590be896f81f',1,'atPort']]],
+  ['respbuf_2',['respBuf',['../structatClient.html#ae48c45b63310e4dea8b40543bb4a16c4',1,'atClient']]],
+  ['resplen_3',['respLen',['../structatClient.html#aad3959ca9c3fdc4dd9bb128b9321bbbb',1,'atClient']]],
+  ['respoverflow_4',['respOverflow',['../structatClient.html#a3013671cf985c547a01912e6a1977c4f',1,'atClient']]],
+  ['respsize_5',['respSize',['../structatClient.html#a5594d52f301c802ff6a07ae9c92044a1',1,'atClient']]],
+  ['ringalert_6',['ringalert',['../structrb960xSbdStatus__t.html#ab7a2227a1e3e5e9dcb7476bb24a4dd67',1,'rb960xSbdStatus_t::ringAlert'],['../structrb960x.html#a63c42dc9e264ad227a8a4b6bd3331ffa',1,'rb960x::ringAlert']]],
+  ['ringcb_7',['ringCb',['../structrb960x.html#aa2afa91c8e88d6490ff0f96a72cd9e7b',1,'rb960x']]],
+  ['ringcbuserdata_8',['ringCbUserData',['../structrb960x.html#afcb70794c312dd328fa867d63c93b8c2',1,'rb960x']]],
+  ['ringnotify_9',['ringNotify',['../structrb960x.html#adfaa5b34f29899ef40960ca591b08f48',1,'rb960x']]]
 ];

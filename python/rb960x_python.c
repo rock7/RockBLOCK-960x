@@ -58,6 +58,16 @@ RB960X_PY_API uint32_t rb960xPySignalPollMs(void)
     return (uint32_t)RB960X_SIGNAL_POLL_MS;
 }
 
+RB960X_PY_API uint32_t rb960xPyGnssFixTimeoutMs(void)
+{
+    return (uint32_t)RB960X_GNSS_FIX_TIMEOUT_MS;
+}
+
+RB960X_PY_API size_t rb960xPyGnssFixSizeof(void)
+{
+    return sizeof(rb960xGnssFix_t);
+}
+
 RB960X_PY_API const char *rb960xPyVersion(void)
 {
     return RB960X_VERSION_STRING;

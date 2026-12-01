@@ -1,13 +1,12 @@
 var searchData=
 [
-  ['model_0',['model',['../structrb960x.html#a6e1c659ab7752eda5ba29a69e8d7c78d',1,'rb960x']]],
-  ['momsn_1',['momsn',['../structrb960xSessionResult__t.html#a5e719226891886c92fe7b2c212032bed',1,'rb960xSessionResult_t::momsn'],['../structrb960xSbdStatus__t.html#aae7decb236eccd4b9689e103d74c368c',1,'rb960xSbdStatus_t::momsn']]],
-  ['moresult_2',['moResult',['../structrb960xSessionResult__t.html#af1a1630fc62df1e9432b81d1442196d0',1,'rb960xSessionResult_t']]],
-  ['mostatus_3',['moStatus',['../structrb960xSessionResult__t.html#acf527baa3f7581057cc5ef5b7220eafa',1,'rb960xSessionResult_t']]],
-  ['mowaiting_4',['moWaiting',['../structrb960xSbdStatus__t.html#a0083156d339d7fdf58cb8ec771d134ca',1,'rb960xSbdStatus_t']]],
-  ['mtlength_5',['mtLength',['../structrb960xSessionResult__t.html#aac43f48a4c79c9bacefd265254810c3c',1,'rb960xSessionResult_t']]],
-  ['mtmsn_6',['mtmsn',['../structrb960xSessionResult__t.html#a5ddef34fe02a579a5ef75da1673bfd97',1,'rb960xSessionResult_t::mtmsn'],['../structrb960xSbdStatus__t.html#a76de715f2efa86dace2fb20c637640bd',1,'rb960xSbdStatus_t::mtmsn']]],
-  ['mtqueued_7',['mtqueued',['../structrb960xSessionResult__t.html#aa0597aaea7430ddf7f24373adfcf2cab',1,'rb960xSessionResult_t::mtQueued'],['../structrb960xSbdStatus__t.html#ada3d9a8472d9bf1a9ba74b64e91c32ed',1,'rb960xSbdStatus_t::mtQueued'],['../structrb960x.html#aa83156520163f442838aed624d348bc3',1,'rb960x::mtQueued']]],
-  ['mtstatus_8',['mtStatus',['../structrb960xSessionResult__t.html#a08f3517fd571f63b3f3cf297d3119e7b',1,'rb960xSessionResult_t']]],
-  ['mtwaiting_9',['mtwaiting',['../structrb960xSbdStatus__t.html#a04bb223f6a05e70a99718212755a1a79',1,'rb960xSbdStatus_t::mtWaiting'],['../structrb960x.html#a08c5eceab533cd2b3ac2287b8858e10f',1,'rb960x::mtWaiting']]]
+  ['lasterrorcode_0',['lastErrorCode',['../structatClient.html#a46af26cb7419f4257c996d0cc69feac5',1,'atClient']]],
+  ['lastsignalpollms_1',['lastSignalPollMs',['../structrb960x.html#ab9d2f1aa9ed37c57ef517a6ef6929ed0',1,'rb960x']]],
+  ['latitude_2',['latitude',['../structrb960xGnssFix__t.html#a1ab9d4bf67e5ea7779534ed69d4cb396',1,'rb960xGnssFix_t']]],
+  ['linebuf_3',['linebuf',['../structatClient.html#a2c7de76a20c1b4145130bcc34543f0ad',1,'atClient::lineBuf'],['../structrb960x.html#a72798025ee007b1b67ce713a5c6a6f6a',1,'rb960x::lineBuf']]],
+  ['linelen_4',['lineLen',['../structatClient.html#ae0642759da5bc06ad5525d43cf85ea63',1,'atClient']]],
+  ['linesize_5',['lineSize',['../structatClient.html#a40ae5477b100531912ee9c04fa278047',1,'atClient']]],
+  ['linetruncated_6',['lineTruncated',['../structatClient.html#a87df80080150ef6c0692f9825b1c1e5f',1,'atClient']]],
+  ['lock_7',['lock',['../structatPort.html#a6905327255e36605e27aeeed64a7b100',1,'atPort']]],
+  ['longitude_8',['longitude',['../structrb960xGnssFix__t.html#a0fc11d4fd50b3187cb6c4002f0bd0e4c',1,'rb960xGnssFix_t']]]
 ];

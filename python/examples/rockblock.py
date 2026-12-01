@@ -6,6 +6,7 @@
     python3 python/examples/rockblock.py -d /dev/ttyUSB0 send "Hello" --attempts 3
     python3 python/examples/rockblock.py -d /dev/ttyUSB0 at "AT+CSQF"
     python3 python/examples/rockblock.py -d /dev/ttyUSB0 rat lte
+    python3 python/examples/rockblock.py -d /dev/ttyUSB0 gnss --timeout 120
     python3 python/examples/rockblock.py -d /dev/ttyUSB0 -D info
 
 "send" uses Iridium credits on a real modem.
@@ -18,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from rockblock960x import Model, RatMode, RockBlock960x, RockBlock960xError  # noqa: E402
+from rockblock960x import GnssFixType, Model, RatMode, RockBlock960x, RockBlock960xError, Status  # noqa: E402
 
 
 def debug(direction, data):
@@ -88,6 +89,50 @@ def cmd_rat(rb, args):
     print(f"RAT: {rb.rat_mode.name}")
 
 
+def cmd_gnss(rb, args):
+    if rb.model != Model.RB9604:
+        print("GNSS needs a RockBLOCK 9604", file=sys.stderr)
+        sys.exit(1)
+
+    rb.gnss_power_on()
+    try:
+        # Poll every 5 s, showing progress. rb.gnss_wait_for_fix() does
+        # the same without the output.
+        print(f"Waiting up to {args.timeout} s for a fix (needs a clear view of the sky)...")
+        start = time.monotonic()
+        fix = None
+        while True:
+            try:
+                fix = rb.gnss_get_fix()
+            except RockBlock960xError as e:
+                # Just after power-on the receiver may not answer the first
+                # polls: treat that as no fix yet.
+                if e.status not in (Status.ERR_PROTOCOL, Status.ERR_TIMEOUT):
+                    raise
+            elapsed = time.monotonic() - start
+            if (fix is not None and fix.valid) or elapsed >= args.timeout:
+                break
+            print(f"  {elapsed:3.0f} s: no fix yet, {fix.satellites if fix else 0} satellite(s) used")
+            time.sleep(5)
+
+        if fix is None or not fix.valid:
+            print(f"No fix after {args.timeout} s. Is the antenna outside, with a clear view of the sky?",
+                  file=sys.stderr)
+            sys.exit(1)
+
+        print(f"Fix:        {'3D' if fix.fix_type == GnssFixType.FIX_3D else '2D'}, after {elapsed:.0f} s")
+        print(f"Position:   {fix.latitude:.7f}, {fix.longitude:.7f}")
+        print(f"Altitude:   {fix.altitude_m:.1f} m")
+        print(f"Accuracy:   {fix.horizontal_accuracy_m:.1f} m horizontal, {fix.vertical_accuracy_m:.1f} m vertical")
+        print(f"Satellites: {fix.satellites} (PDOP {fix.pdop:.2f})")
+        print(f"Speed:      {fix.speed_m_s:.2f} m/s, heading {fix.heading_deg:.1f} deg")
+        if fix.time is not None:
+            print(f"UTC:        {fix.time.isoformat()}")
+    finally:
+        if not args.keep_on:
+            rb.gnss_power_off()
+
+
 def cmd_at(rb, args):
     print(rb.command(args.command, timeout_ms=args.timeout))
 
@@ -114,6 +159,11 @@ def main():
     p = sub.add_parser("rat", help="show or switch the 9604's RAT mode")
     p.add_argument("mode", nargs="?", choices=sorted(RAT_CHOICES), help="omit to just show the current mode")
     p.set_defaults(fn=cmd_rat)
+
+    p = sub.add_parser("gnss", help="get a position from the 9604's GNSS receiver")
+    p.add_argument("--timeout", type=int, default=180, help="seconds to wait for a fix")
+    p.add_argument("--keep-on", action="store_true", help="leave the receiver on afterwards")
+    p.set_defaults(fn=cmd_gnss)
 
     p = sub.add_parser("at", help="send a raw AT command")
     p.add_argument("command")

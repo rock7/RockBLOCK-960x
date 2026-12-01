@@ -41,6 +41,10 @@
 #error "RB960X_MIN_SIGNAL_BARS must be 0 to 5"
 #endif
 
+#if (RB960X_GNSS_SYSTEMS < 1) || (RB960X_GNSS_SYSTEMS > 511)
+#error "RB960X_GNSS_SYSTEMS must be a bitmask from 1 to 511 (see AT+UGPS)"
+#endif
+
 /* ==========================================================================
  * Internal helpers
  * ========================================================================== */
@@ -1908,6 +1912,487 @@ void rb960xProcess(rb960x_t *rb)
  * the status, and return the reply as-is. No parsing, and nothing in *rb is
  * changed apart from rb->at.
  * ========================================================================== */
+
+/* ==========================================================================
+ * GNSS (9604 only)
+ *
+ * Fixes come from polling the receiver for a u-blox UBX-NAV-PVT message
+ * through AT+UGUBX, as u-blox's own ubxlib does for modules with built-in
+ * GNSS. One message carries the whole navigation solution (fix type,
+ * position, accuracy, speed and UTC time from the same epoch), and a poll
+ * works whatever NMEA output is configured.
+ * ========================================================================== */
+
+/* UBX-NAV-PVT: class 0x01, id 0x07, 92-byte payload. A frame adds 2 sync
+ * bytes (0xB5 0x62), class, id and a 2-byte length before the payload, and
+ * a 2-byte checksum after it. All multi-byte fields are little-endian. */
+#define RB960X_UBX_SYNC1 0xB5U
+#define RB960X_UBX_SYNC2 0x62U
+#define RB960X_UBX_NAV_CLASS 0x01U
+#define RB960X_UBX_NAV_PVT_ID 0x07U
+#define RB960X_UBX_NAV_PVT_LEN 92U
+#define RB960X_UBX_HEADER_LEN 6U
+#define RB960X_UBX_FRAME_LEN (RB960X_UBX_HEADER_LEN + RB960X_UBX_NAV_PVT_LEN + 2U)
+
+/* Checks that don't need the modem, shared by every GNSS function. The
+ * receiver works in either RAT mode, so unlike SBD the mode isn't checked. */
+static rb960xStatus_t rb960xGnssCheck(const rb960x_t *rb)
+{
+    rb960xStatus_t status = RB960X_OK;
+
+    if (rb->sessionPending == true)
+    {
+        status = RB960X_ERR_BUSY;
+    }
+    else if (rb->model != RB960X_MODEL_9604)
+    {
+        status = RB960X_ERR_INVALID_MODEL;
+    }
+    else
+    {
+        /* Ready to talk to the modem. */
+    }
+
+    return status;
+}
+
+/* Read the receiver's power state: "+UGPS: <mode>[,<aid_mode>[,...]]",
+ * where mode 1 is on and 0 is off. */
+static rb960xStatus_t rb960xGnssReadPower(rb960x_t *rb, bool *on)
+{
+    char resp[RB960X_LINE_BUF_SIZE];
+    char *value = NULL;
+    rb960xStatus_t status = rb960xStatusFromAt(atClientSendCmd(&rb->at, "AT+UGPS?", resp, sizeof(resp), RB960X_GNSS_CMD_TIMEOUT_MS));
+
+    if (status == RB960X_OK)
+    {
+        AT_VALUE_AFTER_COLON(value, resp);
+
+        if ((value == NULL) || ((value[0] != '0') && (value[0] != '1')) ||
+            ((value[1] != '\0') && (value[1] != ',') && (value[1] != '\r') && (value[1] != '\n')))
+        {
+            status = RB960X_ERR_PROTOCOL;
+        }
+        else
+        {
+            *on = (value[0] == '1');
+        }
+    }
+
+    return status;
+}
+
+/* Little-endian field readers for UBX payloads. */
+static uint16_t rb960xUbxU2(const uint8_t *p)
+{
+    return (uint16_t)((uint16_t)p[0] | (uint16_t)((uint16_t)p[1] << 8));
+}
+
+static uint32_t rb960xUbxU4(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static int32_t rb960xUbxI4(const uint8_t *p)
+{
+    return (int32_t)rb960xUbxU4(p);
+}
+
+/* Poll the receiver for UBX-NAV-PVT and decode the hex reply into frame.
+ *
+ * The reply is +UGUBX: "<hex frame>" then OK. A NAV-PVT frame is 100 bytes,
+ * so the line is about 210 characters: longer than the line buffer. Like
+ * AT+SBDR it is read raw, a character at a time, decoding the hex straight
+ * into frame. The modem may split a long reply over several +UGUBX: lines;
+ * the hex is joined up. Reads up to the final result code itself, so the AT
+ * client is left in step.
+ *
+ * frame must hold RB960X_UBX_FRAME_LEN bytes. On RB960X_OK, *frameLen is
+ * the number of bytes decoded (checked by the caller). */
+static rb960xStatus_t rb960xGnssPollPvt(rb960x_t *rb, uint8_t *frame, size_t *frameLen)
+{
+    /* B5 62 | 01 07 | 00 00 (no payload) | 08 19 (checksum). */
+    static const char cmd[] = "AT+UGUBX=\"B56201070000" "0819\"\r";
+    static const char prefix[] = "+UGUBX:";
+    /* Characters to read before giving up: the reply, plus room for a few
+     * URCs arriving in the middle of it. */
+    static const size_t readMax = 1024U;
+    rb960xStatus_t status = RB960X_OK;
+    char line[24];
+    size_t lineLen = 0U;
+    size_t readCount = 0U;
+    size_t out = 0U;
+    int n = 0;
+    int nibble = 0;
+    int high = -1;
+    char c = '\0';
+    bool inData = false;
+    bool badData = false;
+    bool done = false;
+
+    status = rb960xWriteRaw(rb, cmd, sizeof(cmd) - 1U);
+
+    while ((status == RB960X_OK) && (done != true))
+    {
+        n = atClientReadRaw(&rb->at, &c, 1U, RB960X_GNSS_CMD_TIMEOUT_MS);
+
+        if (n == 0)
+        {
+            status = RB960X_ERR_TIMEOUT;
+        }
+        else if (n < 0)
+        {
+            status = rb960xStatusFromAt(AT_ERR_IO);
+        }
+        else if ((c == '\r') || (c == '\n'))
+        {
+            if (inData != true)
+            {
+                line[lineLen] = '\0';
+
+                if (strcmp(line, "OK") == 0)
+                {
+                    done = true;
+                }
+                else if (strstr(line, "ERROR") != NULL) /* ERROR or +CME ERROR: <n> */
+                {
+                    status = RB960X_ERR_PROTOCOL;
+                    done = true;
+                }
+                else if (strcmp(line, "SBDRING") == 0)
+                {
+                    /* The AT client never sees this line, so record the
+                     * ring alert here. */
+                    rb960xOnSbdring(line, rb);
+                }
+                else
+                {
+                    /* A blank line or another URC: ignore it. */
+                }
+            }
+            inData = false;
+            lineLen = 0U;
+        }
+        else if (inData == true)
+        {
+            nibble = rb960xHexValue(c);
+
+            if (nibble >= 0)
+            {
+                if (high < 0)
+                {
+                    high = nibble;
+                }
+                else
+                {
+                    if (out < RB960X_UBX_FRAME_LEN)
+                    {
+                        frame[out] = (uint8_t)((high << 4) | nibble);
+                    }
+                    else
+                    {
+                        badData = true;
+                    }
+                    out++;
+                    high = -1;
+                }
+            }
+            else if ((c != '"') && (c != ' '))
+            {
+                /* e.g. +UGUBX: "no message" */
+                badData = true;
+            }
+            else
+            {
+                /* Quotes and the spaces u-center style hex may contain. */
+            }
+        }
+        else
+        {
+            if (lineLen < (sizeof(line) - 1U))
+            {
+                line[lineLen] = c;
+                lineLen++;
+            }
+
+            if ((lineLen == (sizeof(prefix) - 1U)) && (memcmp(line, prefix, lineLen) == 0))
+            {
+                inData = true;
+            }
+        }
+
+        if (n > 0)
+        {
+            readCount++;
+        }
+
+        if ((status == RB960X_OK) && (done != true) && (readCount >= readMax))
+        {
+            /* Far more than a NAV-PVT reply: let the AT client find the
+             * final result code, so the next command starts clean. */
+            (void)atClientWaitFinal(&rb->at, NULL, 0U, RB960X_GNSS_CMD_TIMEOUT_MS);
+            status = RB960X_ERR_PROTOCOL;
+        }
+    }
+
+    if ((status == RB960X_OK) && ((badData == true) || (high >= 0) || (out == 0U)))
+    {
+        status = RB960X_ERR_PROTOCOL;
+    }
+
+    if (status == RB960X_OK)
+    {
+        *frameLen = out;
+    }
+
+    return status;
+}
+
+/* Check a UBX-NAV-PVT frame (sync, class, id, length and checksum) and
+ * decode it into fix. The payload offsets are from the u-blox M10 (SPG
+ * 5.10) interface description. */
+static rb960xStatus_t rb960xGnssDecodePvt(const uint8_t *frame, size_t frameLen, rb960xGnssFix_t *fix)
+{
+    rb960xStatus_t status = RB960X_OK;
+    const uint8_t *p = &frame[RB960X_UBX_HEADER_LEN];
+    uint8_t ckA = 0U;
+    uint8_t ckB = 0U;
+    uint8_t valid = 0U;
+    uint8_t flags = 0U;
+    uint16_t flags3 = 0U;
+    size_t i = 0U;
+
+    if ((frameLen != RB960X_UBX_FRAME_LEN) ||
+        (frame[0] != RB960X_UBX_SYNC1) || (frame[1] != RB960X_UBX_SYNC2) ||
+        (frame[2] != RB960X_UBX_NAV_CLASS) || (frame[3] != RB960X_UBX_NAV_PVT_ID) ||
+        (rb960xUbxU2(&frame[4]) != RB960X_UBX_NAV_PVT_LEN))
+    {
+        status = RB960X_ERR_PROTOCOL;
+    }
+    else
+    {
+        /* 8-bit Fletcher checksum over class, id, length and payload. */
+        for (i = 2U; i < (frameLen - 2U); i++)
+        {
+            ckA = (uint8_t)(ckA + frame[i]);
+            ckB = (uint8_t)(ckB + ckA);
+        }
+
+        if ((ckA != frame[frameLen - 2U]) || (ckB != frame[frameLen - 1U]))
+        {
+            status = RB960X_ERR_PROTOCOL;
+        }
+    }
+
+    if (status == RB960X_OK)
+    {
+        fix->year = rb960xUbxU2(&p[4]);
+        fix->month = p[6];
+        fix->day = p[7];
+        fix->hour = p[8];
+        fix->minute = p[9];
+        fix->second = p[10];
+        valid = p[11];
+        /* validDate (bit 0) and validTime (bit 1). */
+        fix->timeValid = ((valid & 0x03U) == 0x03U);
+
+        fix->fixType = (p[20] <= (uint8_t)RB960X_GNSS_FIX_TIME_ONLY) ? (rb960xGnssFixType_t)p[20] : RB960X_GNSS_FIX_NONE;
+        flags = p[21];
+        fix->satellites = p[23];
+        fix->longitude = rb960xUbxI4(&p[24]);
+        fix->latitude = rb960xUbxI4(&p[28]);
+        fix->altitudeMm = rb960xUbxI4(&p[36]);
+        fix->horizontalAccuracyMm = rb960xUbxU4(&p[40]);
+        fix->verticalAccuracyMm = rb960xUbxU4(&p[44]);
+        fix->groundSpeedMmPerS = rb960xUbxI4(&p[60]);
+        fix->heading = rb960xUbxI4(&p[64]);
+        fix->pdop = rb960xUbxU2(&p[76]);
+        flags3 = rb960xUbxU2(&p[78]);
+
+        /* A usable position: gnssFixOK (flags bit 0), a fix type that has
+         * a position, and latitude/longitude not flagged invalid (flags3
+         * bit 0, invalidLlh). */
+        fix->valid = ((flags & 0x01U) != 0U) &&
+                     ((fix->fixType == RB960X_GNSS_FIX_2D) || (fix->fixType == RB960X_GNSS_FIX_3D) ||
+                      (fix->fixType == RB960X_GNSS_FIX_GNSS_DEAD_RECKONING)) &&
+                     ((flags3 & 0x01U) == 0U);
+    }
+
+    return status;
+}
+
+/* Poll and decode one fix. The caller has done the checks and knows the
+ * receiver is on. */
+static rb960xStatus_t rb960xGnssReadFix(rb960x_t *rb, rb960xGnssFix_t *fix)
+{
+    uint8_t frame[RB960X_UBX_FRAME_LEN];
+    size_t frameLen = 0U;
+    rb960xStatus_t status = rb960xGnssPollPvt(rb, frame, &frameLen);
+
+    memset(fix, 0, sizeof(*fix));
+
+    if (status == RB960X_OK)
+    {
+        status = rb960xGnssDecodePvt(frame, frameLen, fix);
+
+        if (status != RB960X_OK)
+        {
+            memset(fix, 0, sizeof(*fix));
+        }
+    }
+
+    return status;
+}
+
+/* Turn the receiver on or off, unless it already is. */
+static rb960xStatus_t rb960xGnssSetPower(rb960x_t *rb, bool on)
+{
+    rb960xStatus_t status = RB960X_ERR_ARG;
+    bool isOn = false;
+    /* "AT+UGPS=1,0," plus up to 5 digits and the '\0'. */
+    char cmd[24] = "AT+UGPS=1,0,";
+    size_t len = sizeof("AT+UGPS=1,0,") - 1U;
+
+    if (rb != NULL)
+    {
+        status = rb960xGnssCheck(rb);
+
+        if (status == RB960X_OK)
+        {
+            status = rb960xGnssReadPower(rb, &isOn);
+        }
+
+        if ((status == RB960X_OK) && (isOn != on))
+        {
+            if (on == true)
+            {
+                /* No assistance data (aid_mode 0): the others need an
+                 * internet connection or files the host would manage. */
+                len += rb960xFormatUint(&cmd[len], (size_t)RB960X_GNSS_SYSTEMS);
+                cmd[len] = '\0';
+                status = rb960xStatusFromAt(atClientSendCmd(&rb->at, cmd, NULL, 0U, RB960X_GNSS_CMD_TIMEOUT_MS));
+            }
+            else
+            {
+                status = rb960xStatusFromAt(atClientSendCmd(&rb->at, "AT+UGPS=0", NULL, 0U, RB960X_GNSS_CMD_TIMEOUT_MS));
+            }
+        }
+    }
+
+    return status;
+}
+
+rb960xStatus_t rb960xGnssPowerOn(rb960x_t *rb)
+{
+    return rb960xGnssSetPower(rb, true);
+}
+
+rb960xStatus_t rb960xGnssPowerOff(rb960x_t *rb)
+{
+    return rb960xGnssSetPower(rb, false);
+}
+
+rb960xStatus_t rb960xGnssIsOn(rb960x_t *rb, bool *on)
+{
+    rb960xStatus_t status = RB960X_ERR_ARG;
+
+    if ((rb != NULL) && (on != NULL))
+    {
+        *on = false;
+        status = rb960xGnssCheck(rb);
+
+        if (status == RB960X_OK)
+        {
+            status = rb960xGnssReadPower(rb, on);
+        }
+    }
+
+    return status;
+}
+
+rb960xStatus_t rb960xGnssGetFix(rb960x_t *rb, rb960xGnssFix_t *fix)
+{
+    rb960xStatus_t status = RB960X_ERR_ARG;
+    bool on = false;
+
+    if ((rb != NULL) && (fix != NULL))
+    {
+        memset(fix, 0, sizeof(*fix));
+        status = rb960xGnssIsOn(rb, &on);
+
+        if ((status == RB960X_OK) && (on != true))
+        {
+            status = RB960X_ERR_GNSS_OFF;
+        }
+
+        if (status == RB960X_OK)
+        {
+            status = rb960xGnssReadFix(rb, fix);
+        }
+    }
+
+    return status;
+}
+
+rb960xStatus_t rb960xGnssWaitForFix(rb960x_t *rb, uint32_t timeoutMs, rb960xGnssFix_t *fix)
+{
+    rb960xStatus_t status = RB960X_ERR_ARG;
+    rb960xStatus_t pollStatus = RB960X_OK;
+    uint32_t startMs = 0U;
+    uint32_t elapsedMs = 0U;
+    uint32_t waitMs = 0U;
+    bool on = false;
+    bool answered = false;
+
+    if ((rb != NULL) && (fix != NULL))
+    {
+        memset(fix, 0, sizeof(*fix));
+        startMs = MILLIS();
+        /* Check the receiver is on once, then just poll. */
+        status = rb960xGnssIsOn(rb, &on);
+
+        if ((status == RB960X_OK) && (on != true))
+        {
+            status = RB960X_ERR_GNSS_OFF;
+        }
+
+        while (status == RB960X_OK)
+        {
+            /* A receiver that has only just been turned on may not answer
+             * the first polls, so a failed poll is retried like a poll
+             * with no fix. */
+            pollStatus = rb960xGnssReadFix(rb, fix);
+
+            if (pollStatus == RB960X_OK)
+            {
+                answered = true;
+
+                if (fix->valid == true)
+                {
+                    break;
+                }
+            }
+
+            elapsedMs = MILLIS() - startMs;
+
+            if (elapsedMs >= timeoutMs)
+            {
+                /* If the receiver never answered, say why rather than
+                 * blaming the sky. */
+                status = (answered == true) ? RB960X_ERR_NO_FIX : pollStatus;
+            }
+            else
+            {
+                waitMs = timeoutMs - elapsedMs;
+                DELAY_MS((waitMs < RB960X_GNSS_POLL_MS) ? waitMs : RB960X_GNSS_POLL_MS);
+                /* Pick up any URCs (e.g. SBDRING) that arrived meanwhile. */
+                atClientProcess(&rb->at);
+            }
+        }
+    }
+
+    return status;
+}
 
 rb960xStatus_t rb960xAtProbe(rb960x_t *rb, uint32_t timeoutMs)
 {

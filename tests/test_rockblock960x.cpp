@@ -2136,6 +2136,479 @@ TEST_F(Rb960xSbdTest, GetSbdStatusErrors)
 }
 
 /* ------------------------------------------------------------------ */
+/* GNSS (9604)                                                         */
+/* ------------------------------------------------------------------ */
+
+/* Fields of a UBX-NAV-PVT payload the driver reads. Defaults are a good
+ * 3D fix in London. */
+struct PvtFields
+{
+    uint16_t year = 2026;
+    uint8_t month = 11;
+    uint8_t day = 27;
+    uint8_t hour = 15;
+    uint8_t minute = 4;
+    uint8_t second = 5;
+    uint8_t valid = 0x07;    /* validDate | validTime | fullyResolved */
+    uint8_t fixType = 3;
+    uint8_t flags = 0x01;    /* gnssFixOK */
+    uint8_t numSV = 9;
+    int32_t lon = -1278000;  /* -0.1278000 */
+    int32_t lat = 515074000; /* 51.5074000 */
+    int32_t hMSL = 35250;
+    uint32_t hAcc = 2500;
+    uint32_t vAcc = 4100;
+    int32_t gSpeed = 120;
+    int32_t headMot = 9000000;
+    uint16_t pDOP = 154;
+    uint16_t flags3 = 0;
+};
+
+class Rb960xGnssTest : public Rb960xSbdTest
+{
+protected:
+    void SetUp() override
+    {
+        Rb960xSbdTest::SetUp();
+        init9604();
+        replies["AT+UGPS?"] = ugps(1);
+        replies[UBX_POLL] = ugubx(pvtHex(PvtFields()));
+    }
+
+    static std::string ugps(int mode)
+    {
+        return "\r\n+UGPS: " + std::to_string(mode) + ((mode == 1) ? ",0,71" : "") + "\r\n\r\nOK\r\n";
+    }
+
+    static void put(std::vector<uint8_t> &b, size_t at, uint32_t v, size_t n)
+    {
+        for (size_t i = 0; i < n; i++)
+        {
+            b[at + i] = (uint8_t)(v >> (8 * i));
+        }
+    }
+
+    /* A whole NAV-PVT frame, hex encoded. checksumAdjust != 0 breaks the
+     * checksum; payloadLen changes the length field (and payload size). */
+    static std::string pvtHex(const PvtFields &f, int checksumAdjust = 0, size_t payloadLen = 92)
+    {
+        std::vector<uint8_t> b(6 + payloadLen + 2, 0);
+        b[0] = 0xB5;
+        b[1] = 0x62;
+        b[2] = 0x01;
+        b[3] = 0x07;
+        put(b, 4, (uint32_t)payloadLen, 2);
+        if (payloadLen == 92)
+        {
+            const size_t p = 6;
+            put(b, p + 4, f.year, 2);
+            b[p + 6] = f.month;
+            b[p + 7] = f.day;
+            b[p + 8] = f.hour;
+            b[p + 9] = f.minute;
+            b[p + 10] = f.second;
+            b[p + 11] = f.valid;
+            b[p + 20] = f.fixType;
+            b[p + 21] = f.flags;
+            b[p + 23] = f.numSV;
+            put(b, p + 24, (uint32_t)f.lon, 4);
+            put(b, p + 28, (uint32_t)f.lat, 4);
+            put(b, p + 32, (uint32_t)(f.hMSL + 47000), 4); /* height above ellipsoid: not used */
+            put(b, p + 36, (uint32_t)f.hMSL, 4);
+            put(b, p + 40, f.hAcc, 4);
+            put(b, p + 44, f.vAcc, 4);
+            put(b, p + 60, (uint32_t)f.gSpeed, 4);
+            put(b, p + 64, (uint32_t)f.headMot, 4);
+            put(b, p + 76, f.pDOP, 2);
+            put(b, p + 78, f.flags3, 2);
+        }
+        uint8_t a = 0;
+        uint8_t c = 0;
+        for (size_t i = 2; i < b.size() - 2; i++)
+        {
+            a = (uint8_t)(a + b[i]);
+            c = (uint8_t)(c + a);
+        }
+        b[b.size() - 2] = (uint8_t)(a + checksumAdjust);
+        b[b.size() - 1] = c;
+
+        static const char digits[] = "0123456789ABCDEF";
+        std::string hex;
+        for (uint8_t byte : b)
+        {
+            hex.push_back(digits[byte >> 4]);
+            hex.push_back(digits[byte & 0x0F]);
+        }
+        return hex;
+    }
+
+    static std::string ugubx(const std::string &hex)
+    {
+        return "\r\n+UGUBX: \"" + hex + "\"\r\n\r\nOK\r\n";
+    }
+
+    /* Serve each UBX poll the next reply in the queue (the last one
+     * repeats), counting the polls. */
+    void queuePolls(const std::vector<std::string> &polls)
+    {
+        pollReplies.assign(polls.begin(), polls.end());
+        mock.onCommand = [this](const std::string &line)
+        {
+            if (line == UBX_POLL)
+            {
+                commands.push_back(line);
+                mock.inject(pollReplies.front());
+                if (pollReplies.size() > 1)
+                {
+                    pollReplies.pop_front();
+                }
+            }
+            else
+            {
+                reply(line);
+            }
+        };
+    }
+
+    const std::string UBX_POLL = "AT+UGUBX=\"B562010700000819\"";
+    std::deque<std::string> pollReplies;
+    rb960xGnssFix_t fix;
+};
+
+TEST_F(Rb960xGnssTest, ErrorInvalidArg)
+{
+    bool on = false;
+
+    EXPECT_EQ(RB960X_ERR_ARG, rb960xGnssPowerOn(nullptr));
+    EXPECT_EQ(RB960X_ERR_ARG, rb960xGnssPowerOff(nullptr));
+    EXPECT_EQ(RB960X_ERR_ARG, rb960xGnssIsOn(nullptr, &on));
+    EXPECT_EQ(RB960X_ERR_ARG, rb960xGnssIsOn(&rb, nullptr));
+    EXPECT_EQ(RB960X_ERR_ARG, rb960xGnssGetFix(nullptr, &fix));
+    EXPECT_EQ(RB960X_ERR_ARG, rb960xGnssGetFix(&rb, nullptr));
+    EXPECT_EQ(RB960X_ERR_ARG, rb960xGnssWaitForFix(nullptr, 1000, &fix));
+    EXPECT_EQ(RB960X_ERR_ARG, rb960xGnssWaitForFix(&rb, 1000, nullptr));
+}
+
+TEST_F(Rb960xGnssTest, ErrorInvalidModel)
+{
+    rb.model = RB960X_MODEL_9603;
+    commands.clear();
+
+    EXPECT_EQ(RB960X_ERR_INVALID_MODEL, rb960xGnssPowerOn(&rb));
+    EXPECT_EQ(RB960X_ERR_INVALID_MODEL, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_TRUE(commands.empty());
+}
+
+TEST_F(Rb960xGnssTest, BusyWhileSessionRunning)
+{
+    rb.sessionPending = true;
+    commands.clear();
+
+    EXPECT_EQ(RB960X_ERR_BUSY, rb960xGnssPowerOn(&rb));
+    EXPECT_EQ(RB960X_ERR_BUSY, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_TRUE(commands.empty());
+    rb.sessionPending = false;
+}
+
+TEST_F(Rb960xGnssTest, PowerOnUsesConfiguredSystemsWithoutAiding)
+{
+    replies["AT+UGPS?"] = ugps(0);
+    replies["AT+UGPS=1,0," + std::to_string(RB960X_GNSS_SYSTEMS)] = REPLY_OK;
+    commands.clear();
+
+    EXPECT_EQ(RB960X_OK, rb960xGnssPowerOn(&rb));
+    ASSERT_EQ(2u, commands.size());
+    EXPECT_EQ("AT+UGPS?", commands[0]);
+    EXPECT_EQ("AT+UGPS=1,0," + std::to_string(RB960X_GNSS_SYSTEMS), commands[1]);
+}
+
+TEST_F(Rb960xGnssTest, PowerOnWhenAlreadyOnSendsNothingMore)
+{
+    /* AT+UGPS=1 with the same settings again would be an ERROR. */
+    commands.clear();
+
+    EXPECT_EQ(RB960X_OK, rb960xGnssPowerOn(&rb));
+    EXPECT_EQ(std::vector<std::string>{"AT+UGPS?"}, commands);
+}
+
+TEST_F(Rb960xGnssTest, PowerOff)
+{
+    replies["AT+UGPS=0"] = REPLY_OK;
+    commands.clear();
+
+    EXPECT_EQ(RB960X_OK, rb960xGnssPowerOff(&rb));
+    EXPECT_TRUE(sent("AT+UGPS=0"));
+
+    /* Turning it off when it's already off is an ERROR, so it isn't sent. */
+    replies["AT+UGPS?"] = ugps(0);
+    commands.clear();
+    EXPECT_EQ(RB960X_OK, rb960xGnssPowerOff(&rb));
+    EXPECT_FALSE(sent("AT+UGPS=0"));
+}
+
+TEST_F(Rb960xGnssTest, PowerOnErrorIsProtocolError)
+{
+    replies["AT+UGPS?"] = ugps(0);
+    replies["AT+UGPS=1,0," + std::to_string(RB960X_GNSS_SYSTEMS)] = REPLY_ERROR;
+
+    EXPECT_EQ(RB960X_ERR_PROTOCOL, rb960xGnssPowerOn(&rb));
+}
+
+TEST_F(Rb960xGnssTest, IsOn)
+{
+    bool on = false;
+
+    EXPECT_EQ(RB960X_OK, rb960xGnssIsOn(&rb, &on));
+    EXPECT_TRUE(on);
+
+    replies["AT+UGPS?"] = ugps(0);
+    EXPECT_EQ(RB960X_OK, rb960xGnssIsOn(&rb, &on));
+    EXPECT_FALSE(on);
+
+    replies["AT+UGPS?"] = "\r\n+UGPS: x\r\n\r\nOK\r\n";
+    EXPECT_EQ(RB960X_ERR_PROTOCOL, rb960xGnssIsOn(&rb, &on));
+}
+
+TEST_F(Rb960xGnssTest, WorksInEitherRat)
+{
+    rb.ratMode = RB960X_RAT_LTE_CAT_M1;
+
+    EXPECT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_TRUE(fix.valid);
+}
+
+TEST_F(Rb960xGnssTest, GetFixDecodes3dFix)
+{
+    commands.clear();
+
+    ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_TRUE(sent(UBX_POLL));
+    EXPECT_TRUE(fix.valid);
+    EXPECT_EQ(RB960X_GNSS_FIX_3D, fix.fixType);
+    EXPECT_EQ(9u, fix.satellites);
+    EXPECT_EQ(515074000, fix.latitude);
+    EXPECT_EQ(-1278000, fix.longitude);
+    EXPECT_EQ(35250, fix.altitudeMm);
+    EXPECT_EQ(2500u, fix.horizontalAccuracyMm);
+    EXPECT_EQ(4100u, fix.verticalAccuracyMm);
+    EXPECT_EQ(120, fix.groundSpeedMmPerS);
+    EXPECT_EQ(9000000, fix.heading);
+    EXPECT_EQ(154u, fix.pdop);
+    EXPECT_TRUE(fix.timeValid);
+    EXPECT_EQ(2026u, fix.year);
+    EXPECT_EQ(11u, fix.month);
+    EXPECT_EQ(27u, fix.day);
+    EXPECT_EQ(15u, fix.hour);
+    EXPECT_EQ(4u, fix.minute);
+    EXPECT_EQ(5u, fix.second);
+}
+
+TEST_F(Rb960xGnssTest, GetFixBeforeFirstFix)
+{
+    PvtFields f;
+    f.fixType = 0;
+    f.flags = 0;
+    f.numSV = 2;
+    f.valid = 0x00;
+    replies[UBX_POLL] = ugubx(pvtHex(f));
+
+    /* The receiver answered, so it's OK; there's just no position yet. */
+    ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_FALSE(fix.valid);
+    EXPECT_FALSE(fix.timeValid);
+    EXPECT_EQ(RB960X_GNSS_FIX_NONE, fix.fixType);
+    EXPECT_EQ(2u, fix.satellites);
+}
+
+TEST_F(Rb960xGnssTest, FixNeedsGnssFixOkAndValidLatLon)
+{
+    PvtFields f;
+    f.flags = 0; /* fix type 3, but gnssFixOK not set */
+    replies[UBX_POLL] = ugubx(pvtHex(f));
+    ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_FALSE(fix.valid);
+
+    f = PvtFields();
+    f.flags3 = 0x01; /* invalidLlh */
+    replies[UBX_POLL] = ugubx(pvtHex(f));
+    ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_FALSE(fix.valid);
+
+    f = PvtFields();
+    f.fixType = 5; /* time only */
+    replies[UBX_POLL] = ugubx(pvtHex(f));
+    ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_FALSE(fix.valid);
+    EXPECT_TRUE(fix.timeValid);
+
+    f = PvtFields();
+    f.fixType = 2;
+    replies[UBX_POLL] = ugubx(pvtHex(f));
+    ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_TRUE(fix.valid);
+    EXPECT_EQ(RB960X_GNSS_FIX_2D, fix.fixType);
+}
+
+TEST_F(Rb960xGnssTest, GetFixWhenOffDoesNotPoll)
+{
+    replies["AT+UGPS?"] = ugps(0);
+    commands.clear();
+
+    EXPECT_EQ(RB960X_ERR_GNSS_OFF, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_FALSE(sent(UBX_POLL));
+    EXPECT_FALSE(fix.valid);
+}
+
+TEST_F(Rb960xGnssTest, ReplySplitOverLinesWithSpacesAndLowerCase)
+{
+    std::string hex = pvtHex(PvtFields());
+    std::string lower = hex.substr(100);
+    std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
+    replies[UBX_POLL] = "\r\n+UGUBX: \"B5 62 " + hex.substr(4, 96) + "\"\r\n+UGUBX: \"" + lower + "\"\r\n\r\nOK\r\n";
+
+    ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_TRUE(fix.valid);
+    EXPECT_EQ(515074000, fix.latitude);
+}
+
+TEST_F(Rb960xGnssTest, UrcInTheReplyIsSkipped)
+{
+    replies[UBX_POLL] = "\r\n+CIEV:50,3\r\n" + ugubx(pvtHex(PvtFields()));
+
+    ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_TRUE(fix.valid);
+    EXPECT_FALSE(rb.ringAlert);
+}
+
+TEST_F(Rb960xGnssTest, RingAlertInTheReplyIsRecorded)
+{
+    replies[UBX_POLL] = "\r\nSBDRING\r\n" + ugubx(pvtHex(PvtFields()));
+
+    ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_TRUE(fix.valid);
+    EXPECT_TRUE(rb.ringAlert);
+}
+
+TEST_F(Rb960xGnssTest, BadRepliesAreProtocolErrors)
+{
+    const std::vector<std::string> bad = {
+        ugubx(pvtHex(PvtFields(), 1)),          /* checksum */
+        ugubx(pvtHex(PvtFields(), 0, 84)),      /* length */
+        ugubx(pvtHex(PvtFields()).substr(2)),   /* odd number of digits */
+        ugubx("B5620107"),                      /* truncated */
+        ugubx(pvtHex(PvtFields()) + "00"),      /* too long */
+        "\r\n+UGUBX: \"no message\"\r\n\r\nOK\r\n",
+        "\r\nOK\r\n",                           /* no +UGUBX line */
+        REPLY_ERROR,
+        "\r\n+CME ERROR: 3\r\n",
+    };
+
+    for (const std::string &reply : bad)
+    {
+        replies[UBX_POLL] = reply;
+        EXPECT_EQ(RB960X_ERR_PROTOCOL, rb960xGnssGetFix(&rb, &fix)) << reply;
+        EXPECT_FALSE(fix.valid) << reply;
+        EXPECT_EQ(0, fix.latitude) << reply;
+        /* The whole reply was consumed: the next command works. */
+        EXPECT_EQ(RB960X_OK, rb960xAtProbe(&rb, 1000)) << reply;
+    }
+}
+
+TEST_F(Rb960xGnssTest, NoReplyTimesOut)
+{
+    replies.erase(UBX_POLL);
+
+    EXPECT_EQ(RB960X_ERR_TIMEOUT, rb960xGnssGetFix(&rb, &fix));
+}
+
+TEST_F(Rb960xGnssTest, WaitForFixPollsUntilValid)
+{
+    PvtFields none;
+    none.fixType = 0;
+    none.flags = 0;
+    none.numSV = 1;
+    queuePolls({ugubx(pvtHex(none)), ugubx(pvtHex(none)), ugubx(pvtHex(PvtFields()))});
+    commands.clear();
+
+    const uint32_t start = mock.now;
+    ASSERT_EQ(RB960X_OK, rb960xGnssWaitForFix(&rb, 60000, &fix));
+    EXPECT_TRUE(fix.valid);
+    EXPECT_EQ(3, count(UBX_POLL));
+    /* The power state is checked once, not on every poll. */
+    EXPECT_EQ(1, count("AT+UGPS?"));
+    EXPECT_GE(mock.now - start, 2 * RB960X_GNSS_POLL_MS);
+}
+
+TEST_F(Rb960xGnssTest, WaitForFixTimesOutWithLastReading)
+{
+    PvtFields none;
+    none.fixType = 0;
+    none.flags = 0;
+    none.numSV = 4;
+    queuePolls({ugubx(pvtHex(none))});
+
+    const uint32_t start = mock.now;
+    EXPECT_EQ(RB960X_ERR_NO_FIX, rb960xGnssWaitForFix(&rb, 5000, &fix));
+    EXPECT_FALSE(fix.valid);
+    EXPECT_EQ(4u, fix.satellites);
+    /* Gives up close to the timeout, not long after it. */
+    EXPECT_GE(mock.now - start, 5000u);
+    EXPECT_LT(mock.now - start, 5000u + RB960X_GNSS_POLL_MS);
+}
+
+TEST_F(Rb960xGnssTest, WaitForFixWhenOffDoesNotPoll)
+{
+    replies["AT+UGPS?"] = ugps(0);
+    commands.clear();
+
+    EXPECT_EQ(RB960X_ERR_GNSS_OFF, rb960xGnssWaitForFix(&rb, 5000, &fix));
+    EXPECT_FALSE(sent(UBX_POLL));
+}
+
+TEST_F(Rb960xGnssTest, WaitForFixRetriesFailedPolls)
+{
+    /* Just after power-on the receiver may not answer the first polls. */
+    queuePolls({"\r\n+UGUBX: \"no message\"\r\n\r\nOK\r\n", REPLY_ERROR, ugubx(pvtHex(PvtFields()))});
+    commands.clear();
+
+    ASSERT_EQ(RB960X_OK, rb960xGnssWaitForFix(&rb, 60000, &fix));
+    EXPECT_TRUE(fix.valid);
+    EXPECT_EQ(3, count(UBX_POLL));
+}
+
+TEST_F(Rb960xGnssTest, WaitForFixReportsPollErrorIfNeverAnswered)
+{
+    queuePolls({REPLY_ERROR});
+    commands.clear();
+
+    /* Not RB960X_ERR_NO_FIX: the receiver never answered at all. */
+    EXPECT_EQ(RB960X_ERR_PROTOCOL, rb960xGnssWaitForFix(&rb, 5000, &fix));
+    EXPECT_GT(count(UBX_POLL), 1);
+    EXPECT_FALSE(fix.valid);
+}
+
+TEST_F(Rb960xGnssTest, WaitForFixIsNoFixOnceReceiverHasAnswered)
+{
+    PvtFields none;
+    none.fixType = 0;
+    none.flags = 0;
+    queuePolls({ugubx(pvtHex(none)), REPLY_ERROR});
+
+    EXPECT_EQ(RB960X_ERR_NO_FIX, rb960xGnssWaitForFix(&rb, 5000, &fix));
+}
+
+TEST_F(Rb960xGnssTest, WaitForFixRecordsRingAlert)
+{
+    PvtFields none;
+    none.fixType = 0;
+    none.flags = 0;
+    queuePolls({ugubx(pvtHex(none)) + "\r\nSBDRING\r\n", ugubx(pvtHex(PvtFields()))});
+
+    ASSERT_EQ(RB960X_OK, rb960xGnssWaitForFix(&rb, 60000, &fix));
+    EXPECT_TRUE(rb.ringAlert);
+}
+
+/* ------------------------------------------------------------------ */
 /* rb960xEnd() after rb960xInit()                                      */
 /* ------------------------------------------------------------------ */
 
