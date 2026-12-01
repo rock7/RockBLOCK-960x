@@ -192,4 +192,50 @@
 #define RB960X_SIGNAL_POLL_MS 30000UL
 #endif
 
+/* --------------------------------------------------------------------------
+ * GNSS (9604 only)
+ * ------------------------------------------------------------------------ */
+
+/* Bits of the <GNSS_systems> bitmask of AT+UGPS. Always defined, so an
+ * override of RB960X_GNSS_SYSTEMS can use them too. */
+#define RB960X_GNSS_GPS        0x001U
+#define RB960X_GNSS_SBAS       0x002U
+#define RB960X_GNSS_GALILEO    0x004U
+#define RB960X_GNSS_BEIDOU     0x008U /* BeiDou B1I */
+#define RB960X_GNSS_IMES       0x010U
+#define RB960X_GNSS_QZSS       0x020U
+#define RB960X_GNSS_GLONASS    0x040U
+#define RB960X_GNSS_BEIDOU_B1C 0x080U
+#define RB960X_GNSS_QZSS_L1S   0x100U
+
+/* Satellite systems rb960xGnssPowerOn() asks the GNSS receiver to use: an
+ * OR of the RB960X_GNSS_xxx bits above, in brackets. The default is GPS +
+ * SBAS + Galileo + BeiDou + QZSS, which matches the u-blox M10's own
+ * default (GLONASS off). u-blox recommends keeping QZSS on whenever GPS is
+ * on. More systems usually means a quicker first fix. If the receiver
+ * can't use a combination it falls back to one it supports. */
+#ifndef RB960X_GNSS_SYSTEMS
+#define RB960X_GNSS_SYSTEMS (RB960X_GNSS_GPS | RB960X_GNSS_SBAS | RB960X_GNSS_GALILEO | \
+                             RB960X_GNSS_BEIDOU | RB960X_GNSS_QZSS)
+#endif
+
+/* How long to wait for a reply to a GNSS command (AT+UGPS, AT+UGUBX), in
+ * ms. The modem can take up to 10 s. */
+#ifndef RB960X_GNSS_CMD_TIMEOUT_MS
+#define RB960X_GNSS_CMD_TIMEOUT_MS 12000UL
+#endif
+
+/* How often rb960xGnssWaitForFix() asks the receiver for a fix, in ms. The
+ * receiver works out a new position once a second. */
+#ifndef RB960X_GNSS_POLL_MS
+#define RB960X_GNSS_POLL_MS 1000UL
+#endif
+
+/* Suggested timeout for rb960xGnssWaitForFix(), in ms. A first fix from
+ * cold, with a clear view of the sky, usually takes 30 s to a minute;
+ * later fixes, with the receiver left on, take a second or two. */
+#ifndef RB960X_GNSS_FIX_TIMEOUT_MS
+#define RB960X_GNSS_FIX_TIMEOUT_MS 180000UL
+#endif
+
 #endif /* ROCKBLOCK960X_CONFIG_H */

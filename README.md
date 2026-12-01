@@ -173,6 +173,36 @@ else:
     print(f"Failed: {result.mo_status_text}")
 ```
 
+### Get a GNSS position
+
+9604 only. The receiver is built in and works in either RAT mode. It shares the Iridium antenna, so it needs the same clear view of the sky. A first fix usually takes 30 s to a minute. Getting a fix doesn't use credits.
+
+**C**
+
+```c
+rb960xGnssFix_t fix;
+rb960xGnssPowerOn(&rb);
+if (rb960xGnssWaitForFix(&rb, RB960X_GNSS_FIX_TIMEOUT_MS, &fix) == RB960X_OK)
+{
+    // Latitude and longitude are integers, degrees x 10^7, so no floating point is needed on a microcontroller.
+    printf("%.7f, %.7f\n", fix.latitude / 1e7, fix.longitude / 1e7);
+    printf("%u satellites, accurate to %.1f m\n", fix.satellites, fix.horizontalAccuracyMm / 1000.0);
+}
+rb960xGnssPowerOff(&rb); // saves power
+```
+
+**Python**
+
+```python
+rb.gnss_power_on()
+fix = rb.gnss_wait_for_fix()
+if fix.valid:
+    print(fix.latitude, fix.longitude, fix.altitude_m, fix.time)
+rb.gnss_power_off()
+```
+
+To keep your program running while it waits, call `rb960xGnssGetFix()` (`gnss_get_fix()`) from your own loop instead: it returns at once, and `fix.valid` says whether there is a position yet. The receiver is off after power-up and after every RAT switch, so turn it on again after `rb960xSwitchRat()`.
+
 ### Send an AT command the library doesn't have
 
 **C**
@@ -242,12 +272,13 @@ All take `-d <serial device>`, `-b <baud>` (default 115200; use 19200 for a 9602
 | `rb960x_sbd_send -m "Hello"` | Sends one message |
 | `rb960x_sbd_send_async -m "Hello"` | Sends one message without blocking |
 | `rb960x_sbd_receive` | Listens for ring alerts and reads MT messages |
+| `rb960x_gnss_position` | 9604: gets a GNSS position; `-s` also sends it over SBD |
 
 `rb960x_send_receive` is the simplest example: no options, with the port set at the top of `examples/send_receive.c`.
 
 | Python (in `python/examples/`) | What it does |
 | --- | --- |
-| `rockblock.py -d /dev/ttyUSB0 info` | Prints the modem's details. Also `signal`, `send`, `at` and `rat` |
+| `rockblock.py -d /dev/ttyUSB0 info` | Prints the modem's details. Also `signal`, `send`, `gnss`, `at` and `rat` |
 | `send_receive_async.py -d /dev/ttyUSB0 -m "Hello"` | Sends one message without blocking |
 | `send_receive.py` | The simplest example, with the port set in the file |
 

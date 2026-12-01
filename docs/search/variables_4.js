@@ -1,4 +1,5 @@
 var searchData=
 [
-  ['handler_0',['handler',['../structatUrcEntry__t.html#a04c20a3769b107325839d7e6fd8afab1',1,'atUrcEntry_t']]]
+  ['gotfinal_0',['gotFinal',['../structatClient.html#a638f0863fe366be030a907e694eb4d69',1,'atClient']]],
+  ['groundspeedmmpers_1',['groundSpeedMmPerS',['../structrb960xGnssFix__t.html#a6031524f45c271a578f44b83665e0fe7',1,'rb960xGnssFix_t']]]
 ];

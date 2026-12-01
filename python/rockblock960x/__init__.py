@@ -27,6 +27,7 @@ Build the shared library first, from the repo root:
 """
 
 import ctypes
+import datetime
 import enum
 import time
 from dataclasses import dataclass
@@ -38,6 +39,8 @@ __all__ = [
     "RockBlock960x",
     "RockBlock960xError",
     "SessionResult",
+    "GnssFix",
+    "GnssFixType",
     "Status",
     "Buffer",
     "Model",
@@ -48,6 +51,7 @@ __all__ = [
     "MT_MAX",
     "SBDIX_TIMEOUT_MS",
     "SIGNAL_POLL_MS",
+    "GNSS_FIX_TIMEOUT_MS",
 ]
 __version__ = "0.1.0"  # managed by scripts/version.py — do not edit by hand
 
@@ -57,6 +61,8 @@ MT_MAX = int(_n.rb960xPyMtMax())
 SBDIX_TIMEOUT_MS = int(_n.rb960xPySbdixTimeoutMs())
 # How often process() polls the signal for set_signal_callback(); 0 = never.
 SIGNAL_POLL_MS = int(_n.rb960xPySignalPollMs())
+# Suggested timeout for gnss_wait_for_fix().
+GNSS_FIX_TIMEOUT_MS = int(_n.rb960xPyGnssFixTimeoutMs())
 _ICCID_LEN = int(_n.rb960xPyIccidLen())
 _VERSION_LEN = int(_n.rb960xPyVersionLen())
 
@@ -81,6 +87,8 @@ class Status(enum.IntEnum):
     ERR_PORT = -11
     ERR_MT_UNREAD = -12
     ERR_NO_SIGNAL = -13
+    ERR_GNSS_OFF = -14
+    ERR_NO_FIX = -15
 
 
 class Buffer(enum.IntEnum):
@@ -191,6 +199,69 @@ class SessionResult:
     @classmethod
     def _from_c(cls, c: _n.SessionResultC) -> "SessionResult":
         return cls(c.moStatus, MoStatus(c.moResult), c.momsn, c.mtStatus, c.mtmsn, c.mtLength, c.mtQueued)
+
+
+class GnssFixType(enum.IntEnum):
+    """rb960xGnssFixType_t: the kind of fix the GNSS receiver has."""
+
+    NONE = 0
+    DEAD_RECKONING = 1
+    FIX_2D = 2
+    FIX_3D = 3
+    GNSS_DEAD_RECKONING = 4
+    TIME_ONLY = 5
+
+
+@dataclass(frozen=True)
+class GnssFix:
+    """rb960xGnssFix_t, in everyday units.
+
+    Check ``valid`` before using the position. Before the first fix,
+    ``satellites`` and ``time`` show how the receiver is getting on.
+    """
+
+    valid: bool
+    fix_type: GnssFixType
+    satellites: int
+    latitude: float  # degrees, north positive
+    longitude: float  # degrees, east positive
+    altitude_m: float  # above mean sea level; only meaningful for a 3D fix
+    horizontal_accuracy_m: float
+    vertical_accuracy_m: float
+    speed_m_s: float
+    heading_deg: float
+    pdop: float
+    time: Optional[datetime.datetime]  # UTC, or None if the receiver doesn't know it yet
+
+    @classmethod
+    def _from_c(cls, c: _n.GnssFixC) -> "GnssFix":
+        when = None
+        if c.timeValid:
+            try:
+                # A leap second (60) has no datetime; round it down.
+                when = datetime.datetime(
+                    c.year, c.month, c.day, c.hour, c.minute, min(c.second, 59), tzinfo=datetime.timezone.utc
+                )
+            except ValueError:
+                when = None
+        try:
+            fix_type = GnssFixType(c.fixType)
+        except ValueError:
+            fix_type = GnssFixType.NONE
+        return cls(
+            valid=bool(c.valid),
+            fix_type=fix_type,
+            satellites=c.satellites,
+            latitude=c.latitude / 1e7,
+            longitude=c.longitude / 1e7,
+            altitude_m=c.altitudeMm / 1000.0,
+            horizontal_accuracy_m=c.horizontalAccuracyMm / 1000.0,
+            vertical_accuracy_m=c.verticalAccuracyMm / 1000.0,
+            speed_m_s=c.groundSpeedMmPerS / 1000.0,
+            heading_deg=c.heading / 1e5,
+            pdop=c.pdop / 100.0,
+            time=when,
+        )
 
 
 DebugHandler = Callable[[str, bytes], None]
@@ -622,6 +693,56 @@ class RockBlock960x:
             return None
         _check(status, "rb960xReadMtBuffer")
         return buf.raw[: length.value]
+
+    # ---- GNSS (9604 only) ---------------------------------------------------
+
+    def gnss_power_on(self) -> None:
+        """rb960xGnssPowerOn(): turn the 9604's GNSS receiver on.
+
+        Returns straight away; the receiver then needs time to find
+        satellites. Does nothing if it's already on. The receiver is off
+        after power-up and after every switch_rat(), so call this again
+        after switching.
+        """
+        self._call(_n.rb960xGnssPowerOn, "rb960xGnssPowerOn", self._rbp)
+
+    def gnss_power_off(self) -> None:
+        """rb960xGnssPowerOff(): turn the GNSS receiver off to save power."""
+        self._call(_n.rb960xGnssPowerOff, "rb960xGnssPowerOff", self._rbp)
+
+    def gnss_is_on(self) -> bool:
+        """rb960xGnssIsOn(): whether the GNSS receiver is on."""
+        on = ctypes.c_bool(False)
+        self._call(_n.rb960xGnssIsOn, "rb960xGnssIsOn", self._rbp, ctypes.byref(on))
+        return bool(on.value)
+
+    def gnss_get_fix(self) -> GnssFix:
+        """rb960xGnssGetFix(): the receiver's current fix, without waiting.
+
+        Check ``fix.valid``. Raises RockBlock960xError with ERR_GNSS_OFF if
+        the receiver is off.
+        """
+        fix = _n.GnssFixC()
+        self._call(_n.rb960xGnssGetFix, "rb960xGnssGetFix", self._rbp, ctypes.byref(fix))
+        return GnssFix._from_c(fix)
+
+    def gnss_wait_for_fix(self, timeout_ms: int = GNSS_FIX_TIMEOUT_MS) -> GnssFix:
+        """rb960xGnssWaitForFix(): block until there is a valid fix.
+
+        Returns the fix. If ``timeout_ms`` runs out first, returns the last
+        reading with ``valid`` False (its ``satellites`` shows how close it
+        got) rather than raising. The receiver must be on.
+        """
+        self._require_begun()
+        fix = _n.GnssFixC()
+        self._callback_error = None
+        status = _n.rb960xGnssWaitForFix(self._rbp, timeout_ms, ctypes.byref(fix))
+        if self._callback_error is not None:
+            err, self._callback_error = self._callback_error, None
+            raise err
+        if status not in (Status.OK, Status.ERR_NO_FIX):
+            raise RockBlock960xError(status, "rb960xGnssWaitForFix")
+        return GnssFix._from_c(fix)
 
     def command(self, cmd: str, timeout_ms: int = 5000) -> str:
         """Send any AT command and return the response text (without "OK").

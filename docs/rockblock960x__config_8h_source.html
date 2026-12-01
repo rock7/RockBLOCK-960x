@@ -204,64 +204,112 @@ $(document).ready(function() { init_codefold(0); });
 <div class="line"><a id="l00120" name="l00120"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a2ad98b33267db01f72027eeb8cc210eb">  120</a></span><span class="preprocessor">#define RB960X_INIT_RAT RB960X_INIT_RAT_SBD</span></div>
 <div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span><span class="preprocessor">#endif</span></div>
 <div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span> </div>
-<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span><span class="comment">/* --------------------------------------------------------------------------</span></div>
-<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span><span class="comment"> * Timeouts</span></div>
-<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span><span class="comment"> * ------------------------------------------------------------------------ */</span></div>
-<div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span> </div>
-<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span><span class="comment">/* How long to wait for the reply to an ordinary AT command, in ms. Used for</span></div>
-<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span><span class="comment"> * every command without its own timeout below, and for each chunk of an MO</span></div>
-<div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span><span class="comment"> * write or MT read. */</span></div>
-<div class="line"><a id="l00130" name="l00130"></a><span class="lineno">  130</span><span class="preprocessor">#ifndef RB960X_DEFAULT_TIMEOUT_MS</span></div>
-<div class="line"><a id="l00131" name="l00131"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a67ca529f6758e12bb8edbc1a67f811d8">  131</a></span><span class="preprocessor">#define RB960X_DEFAULT_TIMEOUT_MS 5000</span></div>
+<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span><span class="comment">/* After a RAT switch resets the 9604 (AT+CFUN=16), rb960xSwitchRat() waits</span></div>
+<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span><span class="comment"> * RB960X_RAT_SWITCH_SETTLE_MS for the module to actually go down, discards</span></div>
+<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span><span class="comment"> * anything still in the receive buffer from before the reset, then sends</span></div>
+<div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span><span class="comment"> * &quot;AT&quot; every RB960X_AT_PROBE_TIMEOUT_MS until the module answers or</span></div>
+<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span><span class="comment"> * RB960X_RAT_SWITCH_TIMEOUT_MS has passed. Without the settle delay, a</span></div>
+<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span><span class="comment"> * probe sent straight after the reset can be answered by the module</span></div>
+<div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span><span class="comment"> * before it goes down, so the commands that follow land mid-reboot. */</span></div>
+<div class="line"><a id="l00130" name="l00130"></a><span class="lineno">  130</span><span class="preprocessor">#ifndef RB960X_RAT_SWITCH_SETTLE_MS</span></div>
+<div class="line"><a id="l00131" name="l00131"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a88751e4bd23a308f2d9e396094b59b48">  131</a></span><span class="preprocessor">#define RB960X_RAT_SWITCH_SETTLE_MS 1000</span></div>
 <div class="line"><a id="l00132" name="l00132"></a><span class="lineno">  132</span><span class="preprocessor">#endif</span></div>
 <div class="line"><a id="l00133" name="l00133"></a><span class="lineno">  133</span> </div>
-<div class="line"><a id="l00134" name="l00134"></a><span class="lineno">  134</span><span class="comment">/* How long to wait for AT+CSQ (a fresh signal reading), in ms. It usually</span></div>
-<div class="line"><a id="l00135" name="l00135"></a><span class="lineno">  135</span><span class="comment"> * takes about 2 s, but can take up to 10 s while the modem acquires the</span></div>
-<div class="line"><a id="l00136" name="l00136"></a><span class="lineno">  136</span><span class="comment"> * system or hands over between satellites. */</span></div>
-<div class="line"><a id="l00137" name="l00137"></a><span class="lineno">  137</span><span class="preprocessor">#ifndef RB960X_CSQ_TIMEOUT_MS</span></div>
-<div class="line"><a id="l00138" name="l00138"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a3763636c0ff8f3e88da7f8c20a4d012b">  138</a></span><span class="preprocessor">#define RB960X_CSQ_TIMEOUT_MS 15000</span></div>
-<div class="line"><a id="l00139" name="l00139"></a><span class="lineno">  139</span><span class="preprocessor">#endif</span></div>
-<div class="line"><a id="l00140" name="l00140"></a><span class="lineno">  140</span> </div>
-<div class="line"><a id="l00141" name="l00141"></a><span class="lineno">  141</span><span class="comment">/* The modem&#39;s SBD session timeout, in seconds (1 to 65535), sent with</span></div>
-<div class="line"><a id="l00142" name="l00142"></a><span class="lineno">  142</span><span class="comment"> * AT+SBDST before every AT+SBDIX. The modem abandons a session that runs</span></div>
-<div class="line"><a id="l00143" name="l00143"></a><span class="lineno">  143</span><span class="comment"> * longer and reports MO status 17 (gateway not responding). The modem</span></div>
-<div class="line"><a id="l00144" name="l00144"></a><span class="lineno">  144</span><span class="comment"> * forgets the setting at power-up and defaults to 0 (no limit), which</span></div>
-<div class="line"><a id="l00145" name="l00145"></a><span class="lineno">  145</span><span class="comment"> * could leave it busy with a session after the host has stopped waiting,</span></div>
-<div class="line"><a id="l00146" name="l00146"></a><span class="lineno">  146</span><span class="comment"> * so the driver always sets it. */</span></div>
-<div class="line"><a id="l00147" name="l00147"></a><span class="lineno">  147</span><span class="preprocessor">#ifndef RB960X_SBD_SESSION_TIMEOUT_S</span></div>
-<div class="line"><a id="l00148" name="l00148"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a48ade3ca4944b91642f5170ae37a7b21">  148</a></span><span class="preprocessor">#define RB960X_SBD_SESSION_TIMEOUT_S 60</span></div>
-<div class="line"><a id="l00149" name="l00149"></a><span class="lineno">  149</span><span class="preprocessor">#endif</span></div>
-<div class="line"><a id="l00150" name="l00150"></a><span class="lineno">  150</span> </div>
-<div class="line"><a id="l00151" name="l00151"></a><span class="lineno">  151</span><span class="comment">/* Suggested timeout for rb960xInitiateSession(), in ms: how long the host</span></div>
-<div class="line"><a id="l00152" name="l00152"></a><span class="lineno">  152</span><span class="comment"> * waits for AT+SBDIX to finish. The session talks to the satellite, so it</span></div>
-<div class="line"><a id="l00153" name="l00153"></a><span class="lineno">  153</span><span class="comment"> * takes much longer than an ordinary command. Defaults to the session</span></div>
-<div class="line"><a id="l00154" name="l00154"></a><span class="lineno">  154</span><span class="comment"> * timeout plus 30 s, so the modem&#39;s own timeout normally ends a stalled</span></div>
-<div class="line"><a id="l00155" name="l00155"></a><span class="lineno">  155</span><span class="comment"> * session before the host gives up on it. */</span></div>
-<div class="line"><a id="l00156" name="l00156"></a><span class="lineno">  156</span><span class="preprocessor">#ifndef RB960X_SBDIX_TIMEOUT_MS</span></div>
-<div class="line"><a id="l00157" name="l00157"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#ab14b344144e9a74103f5a922d1e17c18">  157</a></span><span class="preprocessor">#define RB960X_SBDIX_TIMEOUT_MS ((RB960X_SBD_SESSION_TIMEOUT_S + 30UL) * 1000UL)</span></div>
-<div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span><span class="preprocessor">#endif</span></div>
-<div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span> </div>
-<div class="line"><a id="l00160" name="l00160"></a><span class="lineno">  160</span><span class="comment">/* --------------------------------------------------------------------------</span></div>
-<div class="line"><a id="l00161" name="l00161"></a><span class="lineno">  161</span><span class="comment"> * Signal</span></div>
-<div class="line"><a id="l00162" name="l00162"></a><span class="lineno">  162</span><span class="comment"> * ------------------------------------------------------------------------ */</span></div>
-<div class="line"><a id="l00163" name="l00163"></a><span class="lineno">  163</span> </div>
-<div class="line"><a id="l00164" name="l00164"></a><span class="lineno">  164</span><span class="comment">/* Minimum signal strength, in bars (0 to 5), for rb960xSessionReady() to</span></div>
-<div class="line"><a id="l00165" name="l00165"></a><span class="lineno">  165</span><span class="comment"> * report a session as worth initiating. The AT command guides don&#39;t</span></div>
-<div class="line"><a id="l00166" name="l00166"></a><span class="lineno">  166</span><span class="comment"> * recommend a minimum; 1 only rules out 0 bars (no usable signal). The</span></div>
-<div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span><span class="comment"> * reading is a snapshot, so it doesn&#39;t guarantee the session will work.</span></div>
-<div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span><span class="comment"> * rb960xInitiateSession() doesn&#39;t check it. */</span></div>
-<div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span><span class="preprocessor">#ifndef RB960X_MIN_SIGNAL_BARS</span></div>
-<div class="line"><a id="l00170" name="l00170"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a2a78c0543f938a2f94168d16bc5d8c3b">  170</a></span><span class="preprocessor">#define RB960X_MIN_SIGNAL_BARS 1</span></div>
-<div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span><span class="preprocessor">#endif</span></div>
-<div class="line"><a id="l00172" name="l00172"></a><span class="lineno">  172</span> </div>
-<div class="line"><a id="l00173" name="l00173"></a><span class="lineno">  173</span><span class="comment">/* How often rb960xProcess() polls the signal (AT+CSQF) while a signal</span></div>
-<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span><span class="comment"> * callback is set with rb960xSetSignalCallback(), in ms. 0 turns polling</span></div>
-<div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span><span class="comment"> * off. */</span></div>
-<div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span><span class="preprocessor">#ifndef RB960X_SIGNAL_POLL_MS</span></div>
-<div class="line"><a id="l00177" name="l00177"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a7736aeff73ba204e449a9a7669964cb3">  177</a></span><span class="preprocessor">#define RB960X_SIGNAL_POLL_MS 30000UL</span></div>
-<div class="line"><a id="l00178" name="l00178"></a><span class="lineno">  178</span><span class="preprocessor">#endif</span></div>
-<div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span> </div>
-<div class="line"><a id="l00180" name="l00180"></a><span class="lineno">  180</span><span class="preprocessor">#endif </span><span class="comment">/* ROCKBLOCK960X_CONFIG_H */</span><span class="preprocessor"></span></div>
+<div class="line"><a id="l00134" name="l00134"></a><span class="lineno">  134</span><span class="preprocessor">#ifndef RB960X_RAT_SWITCH_TIMEOUT_MS</span></div>
+<div class="line"><a id="l00135" name="l00135"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a9b3d0ca0374247492fff2378e53d4f61">  135</a></span><span class="preprocessor">#define RB960X_RAT_SWITCH_TIMEOUT_MS 30000</span></div>
+<div class="line"><a id="l00136" name="l00136"></a><span class="lineno">  136</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00137" name="l00137"></a><span class="lineno">  137</span> </div>
+<div class="line"><a id="l00138" name="l00138"></a><span class="lineno">  138</span><span class="comment">/* --------------------------------------------------------------------------</span></div>
+<div class="line"><a id="l00139" name="l00139"></a><span class="lineno">  139</span><span class="comment"> * Timeouts</span></div>
+<div class="line"><a id="l00140" name="l00140"></a><span class="lineno">  140</span><span class="comment"> * ------------------------------------------------------------------------ */</span></div>
+<div class="line"><a id="l00141" name="l00141"></a><span class="lineno">  141</span> </div>
+<div class="line"><a id="l00142" name="l00142"></a><span class="lineno">  142</span><span class="comment">/* How long to wait for the reply to an ordinary AT command, in ms. Used for</span></div>
+<div class="line"><a id="l00143" name="l00143"></a><span class="lineno">  143</span><span class="comment"> * every command without its own timeout below, and for each chunk of an MO</span></div>
+<div class="line"><a id="l00144" name="l00144"></a><span class="lineno">  144</span><span class="comment"> * write or MT read. */</span></div>
+<div class="line"><a id="l00145" name="l00145"></a><span class="lineno">  145</span><span class="preprocessor">#ifndef RB960X_DEFAULT_TIMEOUT_MS</span></div>
+<div class="line"><a id="l00146" name="l00146"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a67ca529f6758e12bb8edbc1a67f811d8">  146</a></span><span class="preprocessor">#define RB960X_DEFAULT_TIMEOUT_MS 5000</span></div>
+<div class="line"><a id="l00147" name="l00147"></a><span class="lineno">  147</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00148" name="l00148"></a><span class="lineno">  148</span> </div>
+<div class="line"><a id="l00149" name="l00149"></a><span class="lineno">  149</span><span class="comment">/* How long to wait for AT+CSQ (a fresh signal reading), in ms. It usually</span></div>
+<div class="line"><a id="l00150" name="l00150"></a><span class="lineno">  150</span><span class="comment"> * takes about 2 s, but can take up to 10 s while the modem acquires the</span></div>
+<div class="line"><a id="l00151" name="l00151"></a><span class="lineno">  151</span><span class="comment"> * system or hands over between satellites. */</span></div>
+<div class="line"><a id="l00152" name="l00152"></a><span class="lineno">  152</span><span class="preprocessor">#ifndef RB960X_CSQ_TIMEOUT_MS</span></div>
+<div class="line"><a id="l00153" name="l00153"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a3763636c0ff8f3e88da7f8c20a4d012b">  153</a></span><span class="preprocessor">#define RB960X_CSQ_TIMEOUT_MS 15000</span></div>
+<div class="line"><a id="l00154" name="l00154"></a><span class="lineno">  154</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00155" name="l00155"></a><span class="lineno">  155</span> </div>
+<div class="line"><a id="l00156" name="l00156"></a><span class="lineno">  156</span><span class="comment">/* The modem&#39;s SBD session timeout, in seconds (1 to 65535), sent with</span></div>
+<div class="line"><a id="l00157" name="l00157"></a><span class="lineno">  157</span><span class="comment"> * AT+SBDST before every AT+SBDIX. The modem abandons a session that runs</span></div>
+<div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span><span class="comment"> * longer and reports MO status 17 (gateway not responding). The modem</span></div>
+<div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span><span class="comment"> * forgets the setting at power-up and defaults to 0 (no limit), which</span></div>
+<div class="line"><a id="l00160" name="l00160"></a><span class="lineno">  160</span><span class="comment"> * could leave it busy with a session after the host has stopped waiting,</span></div>
+<div class="line"><a id="l00161" name="l00161"></a><span class="lineno">  161</span><span class="comment"> * so the driver always sets it. */</span></div>
+<div class="line"><a id="l00162" name="l00162"></a><span class="lineno">  162</span><span class="preprocessor">#ifndef RB960X_SBD_SESSION_TIMEOUT_S</span></div>
+<div class="line"><a id="l00163" name="l00163"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a48ade3ca4944b91642f5170ae37a7b21">  163</a></span><span class="preprocessor">#define RB960X_SBD_SESSION_TIMEOUT_S 60</span></div>
+<div class="line"><a id="l00164" name="l00164"></a><span class="lineno">  164</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00165" name="l00165"></a><span class="lineno">  165</span> </div>
+<div class="line"><a id="l00166" name="l00166"></a><span class="lineno">  166</span><span class="comment">/* Suggested timeout for rb960xInitiateSession(), in ms: how long the host</span></div>
+<div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span><span class="comment"> * waits for AT+SBDIX to finish. The session talks to the satellite, so it</span></div>
+<div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span><span class="comment"> * takes much longer than an ordinary command. Defaults to the session</span></div>
+<div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span><span class="comment"> * timeout plus 30 s, so the modem&#39;s own timeout normally ends a stalled</span></div>
+<div class="line"><a id="l00170" name="l00170"></a><span class="lineno">  170</span><span class="comment"> * session before the host gives up on it. */</span></div>
+<div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span><span class="preprocessor">#ifndef RB960X_SBDIX_TIMEOUT_MS</span></div>
+<div class="line"><a id="l00172" name="l00172"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#ab14b344144e9a74103f5a922d1e17c18">  172</a></span><span class="preprocessor">#define RB960X_SBDIX_TIMEOUT_MS ((RB960X_SBD_SESSION_TIMEOUT_S + 30UL) * 1000UL)</span></div>
+<div class="line"><a id="l00173" name="l00173"></a><span class="lineno">  173</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span> </div>
+<div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span><span class="comment">/* --------------------------------------------------------------------------</span></div>
+<div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span><span class="comment"> * Signal</span></div>
+<div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span><span class="comment"> * ------------------------------------------------------------------------ */</span></div>
+<div class="line"><a id="l00178" name="l00178"></a><span class="lineno">  178</span> </div>
+<div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span><span class="comment">/* Minimum signal strength, in bars (0 to 5), for rb960xSessionReady() to</span></div>
+<div class="line"><a id="l00180" name="l00180"></a><span class="lineno">  180</span><span class="comment"> * report a session as worth initiating. The AT command guides don&#39;t</span></div>
+<div class="line"><a id="l00181" name="l00181"></a><span class="lineno">  181</span><span class="comment"> * recommend a minimum; 1 only rules out 0 bars (no usable signal). The</span></div>
+<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span><span class="comment"> * reading is a snapshot, so it doesn&#39;t guarantee the session will work.</span></div>
+<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span><span class="comment"> * rb960xInitiateSession() doesn&#39;t check it. */</span></div>
+<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span><span class="preprocessor">#ifndef RB960X_MIN_SIGNAL_BARS</span></div>
+<div class="line"><a id="l00185" name="l00185"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a2a78c0543f938a2f94168d16bc5d8c3b">  185</a></span><span class="preprocessor">#define RB960X_MIN_SIGNAL_BARS 1</span></div>
+<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span> </div>
+<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span><span class="comment">/* How often rb960xProcess() polls the signal (AT+CSQF) while a signal</span></div>
+<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span><span class="comment"> * callback is set with rb960xSetSignalCallback(), in ms. 0 turns polling</span></div>
+<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span><span class="comment"> * off. */</span></div>
+<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span><span class="preprocessor">#ifndef RB960X_SIGNAL_POLL_MS</span></div>
+<div class="line"><a id="l00192" name="l00192"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a7736aeff73ba204e449a9a7669964cb3">  192</a></span><span class="preprocessor">#define RB960X_SIGNAL_POLL_MS 30000UL</span></div>
+<div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span> </div>
+<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span><span class="comment">/* --------------------------------------------------------------------------</span></div>
+<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span><span class="comment"> * GNSS (9604 only)</span></div>
+<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span><span class="comment"> * ------------------------------------------------------------------------ */</span></div>
+<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span> </div>
+<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span><span class="comment">/* Satellite systems rb960xGnssPowerOn() asks the GNSS receiver to use</span></div>
+<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span><span class="comment"> * (the &lt;GNSS_systems&gt; bitmask of AT+UGPS): 1 GPS, 2 SBAS, 4 Galileo,</span></div>
+<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span><span class="comment"> * 8 BeiDou B1I, 32 QZSS, 64 GLONASS. The default, 71, is GPS + SBAS +</span></div>
+<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span><span class="comment"> * Galileo + GLONASS. More systems usually means a quicker first fix. If the</span></div>
+<div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span><span class="comment"> * receiver can&#39;t use a combination it falls back to one it supports.</span></div>
+<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span><span class="comment"> * BeiDou B1I can&#39;t be combined with GLONASS. */</span></div>
+<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span><span class="preprocessor">#ifndef RB960X_GNSS_SYSTEMS</span></div>
+<div class="line"><a id="l00206" name="l00206"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#ac020d69af9eb56786c87e95a3ff15e83">  206</a></span><span class="preprocessor">#define RB960X_GNSS_SYSTEMS 71</span></div>
+<div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span> </div>
+<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span><span class="comment">/* How long to wait for a reply to a GNSS command (AT+UGPS, AT+UGUBX), in</span></div>
+<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span><span class="comment"> * ms. The modem can take up to 10 s. */</span></div>
+<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span><span class="preprocessor">#ifndef RB960X_GNSS_CMD_TIMEOUT_MS</span></div>
+<div class="line"><a id="l00212" name="l00212"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#ab68448ad2042ba61dc2cea1dd6892faf">  212</a></span><span class="preprocessor">#define RB960X_GNSS_CMD_TIMEOUT_MS 12000UL</span></div>
+<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span> </div>
+<div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span><span class="comment">/* How often rb960xGnssWaitForFix() asks the receiver for a fix, in ms. The</span></div>
+<div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span><span class="comment"> * receiver works out a new position once a second. */</span></div>
+<div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span><span class="preprocessor">#ifndef RB960X_GNSS_POLL_MS</span></div>
+<div class="line"><a id="l00218" name="l00218"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a17bcaf8eac77575d8e4e0c0f3ddc785e">  218</a></span><span class="preprocessor">#define RB960X_GNSS_POLL_MS 1000UL</span></div>
+<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span> </div>
+<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span><span class="comment">/* Suggested timeout for rb960xGnssWaitForFix(), in ms. A first fix from</span></div>
+<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span><span class="comment"> * cold, with a clear view of the sky, usually takes 30 s to a minute;</span></div>
+<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span><span class="comment"> * later fixes, with the receiver left on, take a second or two. */</span></div>
+<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span><span class="preprocessor">#ifndef RB960X_GNSS_FIX_TIMEOUT_MS</span></div>
+<div class="line"><a id="l00225" name="l00225"></a><span class="lineno"><a class="line" href="rockblock960x__config_8h.html#a863cb6bdb71524de2dd9e7dced7a89bb">  225</a></span><span class="preprocessor">#define RB960X_GNSS_FIX_TIMEOUT_MS 180000UL</span></div>
+<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span> </div>
+<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span><span class="preprocessor">#endif </span><span class="comment">/* ROCKBLOCK960X_CONFIG_H */</span><span class="preprocessor"></span></div>
 </div><!-- fragment --></div><!-- contents -->
 <!-- start footer part -->
 <hr class="footer"/><address class="footer"><small>

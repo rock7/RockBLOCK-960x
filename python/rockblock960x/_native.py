@@ -98,6 +98,31 @@ class SessionResultC(ctypes.Structure):
     ]
 
 
+class GnssFixC(ctypes.Structure):
+    """rb960xGnssFix_t. Checked against the C size when the module loads."""
+
+    _fields_ = [
+        ("valid", ctypes.c_bool),
+        ("fixType", ctypes.c_int),  # rb960xGnssFixType_t
+        ("satellites", ctypes.c_uint8),
+        ("latitude", ctypes.c_int32),
+        ("longitude", ctypes.c_int32),
+        ("altitudeMm", ctypes.c_int32),
+        ("horizontalAccuracyMm", ctypes.c_uint32),
+        ("verticalAccuracyMm", ctypes.c_uint32),
+        ("groundSpeedMmPerS", ctypes.c_int32),
+        ("heading", ctypes.c_int32),
+        ("pdop", ctypes.c_uint16),
+        ("timeValid", ctypes.c_bool),
+        ("year", ctypes.c_uint16),
+        ("month", ctypes.c_uint8),
+        ("day", ctypes.c_uint8),
+        ("hour", ctypes.c_uint8),
+        ("minute", ctypes.c_uint8),
+        ("second", ctypes.c_uint8),
+    ]
+
+
 # rb960xSessionCallback_t(rb, status, const rb960xSessionResult_t *result, userData)
 SESSION_FN = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(SessionResultC), ctypes.c_void_p)
 # rb960xSignalCallback_t(rb, status, uint8_t bars, userData)
@@ -130,6 +155,8 @@ rb960xPyIccidLen = _proto("rb960xPyIccidLen", ctypes.c_size_t)
 rb960xPyVersionLen = _proto("rb960xPyVersionLen", ctypes.c_size_t)
 rb960xPySbdixTimeoutMs = _proto("rb960xPySbdixTimeoutMs", ctypes.c_uint32)
 rb960xPySignalPollMs = _proto("rb960xPySignalPollMs", ctypes.c_uint32)
+rb960xPyGnssFixTimeoutMs = _proto("rb960xPyGnssFixTimeoutMs", ctypes.c_uint32)
+rb960xPyGnssFixSizeof = _proto("rb960xPyGnssFixSizeof", ctypes.c_size_t)
 rb960xPyVersion = _proto("rb960xPyVersion", ctypes.c_char_p)
 rb960xPyModel = _proto("rb960xPyModel", ctypes.c_int, _p)
 rb960xPyRatMode = _proto("rb960xPyRatMode", ctypes.c_int, _p)
@@ -170,4 +197,16 @@ rb960xReadMtBuffer = _proto(
     "rb960xReadMtBuffer", _status, _p, ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)
 )
 rb960xMoStatusText = _proto("rb960xMoStatusText", ctypes.c_char_p, ctypes.c_int)
+rb960xGnssPowerOn = _proto("rb960xGnssPowerOn", _status, _p)
+rb960xGnssPowerOff = _proto("rb960xGnssPowerOff", _status, _p)
+rb960xGnssIsOn = _proto("rb960xGnssIsOn", _status, _p, ctypes.POINTER(ctypes.c_bool))
+rb960xGnssGetFix = _proto("rb960xGnssGetFix", _status, _p, ctypes.POINTER(GnssFixC))
+rb960xGnssWaitForFix = _proto("rb960xGnssWaitForFix", _status, _p, ctypes.c_uint32, ctypes.POINTER(GnssFixC))
 rb960xAtProbe = _proto("rb960xAtProbe", _status, _p, ctypes.c_uint32)
+
+# A mismatch would make ctypes read rb960xGnssFix_t fields from the wrong
+# offsets, so fail loudly instead.
+if ctypes.sizeof(GnssFixC) != rb960xPyGnssFixSizeof():
+    raise ImportError(
+        f"rb960xGnssFix_t is {rb960xPyGnssFixSizeof()} bytes in C but {ctypes.sizeof(GnssFixC)} in Python"
+    )
