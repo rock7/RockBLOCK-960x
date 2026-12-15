@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['day_0',['day',['../structrb960xGnssFix__t.html#a1f8ff3fbce0385c274dd09e5af98a5d1',1,'rb960xGnssFix_t']]]
+  ['cellularimei_0',['cellularImei',['../structrb960x.html#a4294c3416b50e664691b67bd3c8cfd5e',1,'rb960x']]]
 ];

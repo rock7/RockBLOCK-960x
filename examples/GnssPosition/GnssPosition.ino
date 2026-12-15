@@ -35,12 +35,8 @@ static rb960x_t rb;
 const int powerOnPin = D2;
 const int chargeEnablePin = D3;
 
-/* PWR_ON_IN rests LOW and a 0.1 to 0.9 s low-to-high pulse switches the
- * 9604 on (see the RockBLOCK 9604 hardware docs).
- * See the SendReceive example for switching it off. */
-const int powerOnIdleLevel = LOW;
-const int powerOnPulseLevel = HIGH;
-const unsigned long powerOnPulseMs = 500UL;
+/* rb960xPowerOn() pulses PWR_ON_IN to switch the 9604 on. See the
+ * SendReceive example for switching it off with rb960xPowerOff(). */
 
 /* The super capacitors take around 40 s to charge from flat; wait a
  * little longer before talking to the modem. */
@@ -204,7 +200,7 @@ void setup()
      * before making the pin an output so it never glitches high. */
     pinMode(chargeEnablePin, OUTPUT);
     digitalWrite(chargeEnablePin, LOW);
-    digitalWrite(powerOnPin, powerOnIdleLevel);
+    digitalWrite(powerOnPin, LOW);
     pinMode(powerOnPin, OUTPUT);
 
     /* On the Nano ESP32, D0/D1 belong to Serial0 by default; Serial1 has
@@ -222,9 +218,7 @@ void setup()
     if (status == RB960X_ERR_TIMEOUT)
     {
         Serial.println("No answer: pulsing PWR_ON to switch the 9604 on...");
-        digitalWrite(powerOnPin, powerOnPulseLevel);
-        delay(powerOnPulseMs);
-        digitalWrite(powerOnPin, powerOnIdleLevel);
+        rb960xPowerOn(powerOnPin);
         status = rb960xBegin(&rb, Serial1, debugHandler);
     }
 

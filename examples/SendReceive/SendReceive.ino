@@ -31,13 +31,8 @@ static rb960x_t rb;
 const int powerOnPin = D2;
 const int chargeEnablePin = D3;
 
-/* PWR_ON_IN rests LOW and takes a low-to-high pulse: 0.1 to 0.9 s
- * switches the 9604 on, 1.5 s or more switches it off (see the RockBLOCK
- * 9604 hardware docs). */
-const int powerOnIdleLevel = LOW;
-const int powerOnPulseLevel = HIGH;
-const unsigned long powerOnPulseMs = 500UL;   /* Switch on: middle of 0.1 to 0.9 s. */
-const unsigned long powerOffPulseMs = 2000UL; /* Switch off: comfortably over 1.5 s. */
+/* rb960xPowerOn() and rb960xPowerOff() pulse PWR_ON_IN high: a short
+ * pulse switches the 9604 on, a long one switches it off. */
 
 /* After a switch-off pulse the 9604 detaches and saves its settings before
  * it goes quiet; give it this long before relying on it being off. */
@@ -56,30 +51,6 @@ static const char message[] = "Hello World!";
 static bool modemReady = false;     /* rb960xBegin() and the RAT switch worked. */
 static bool messagePending = true;  /* message hasn't been sent yet. */
 static bool mtQueued = false;       /* The gateway has more MT messages waiting. */
-
-/* Pulse PWR_ON_IN high for pulseMs, then return it low. */
-static void pulsePowerOn(unsigned long pulseMs)
-{
-    digitalWrite(powerOnPin, powerOnPulseLevel);
-    delay(pulseMs);
-    digitalWrite(powerOnPin, powerOnIdleLevel);
-}
-
-/* Switch the 9604 on from its power-off state (0.1 to 0.9 s pulse). Only
- * call this when the modem isn't answering. */
-static void switchOn(void)
-{
-    pulsePowerOn(powerOnPulseMs);
-}
-
-/* Gracefully switch the 9604 off (1.5 s or longer pulse): it detaches from
- * the network and saves its settings, then draws only microamps until
- * switchOn() or a power cycle. Don't call it during a session. */
-static void switchOff(void)
-{
-    pulsePowerOn(powerOffPulseMs);
-    delay(powerOffSettleMs);
-}
 
 static void debugHandler(atDebugDir_t dir, const char *data, size_t len, void *userData)
 {
@@ -199,7 +170,7 @@ void setup()
      * before making the pin an output so it never glitches high. */
     pinMode(chargeEnablePin, OUTPUT);
     digitalWrite(chargeEnablePin, LOW);
-    digitalWrite(powerOnPin, powerOnIdleLevel);
+    digitalWrite(powerOnPin, LOW);
     pinMode(powerOnPin, OUTPUT);
 
     /* On the Nano ESP32, D0/D1 belong to Serial0 by default; Serial1 has
@@ -213,12 +184,12 @@ void setup()
     rb960xStatus_t status = rb960xBegin(&rb, Serial1, debugHandler);
 
     /* No answer: the 9604 is powered but in its off state (for example
-     * after switchOff() or AT+CPWROFF). Pulse PWR_ON to switch it on, then
+     * after rb960xPowerOff() or AT+CPWROFF). Pulse PWR_ON to switch it on, then
      * try again. */
     if (status == RB960X_ERR_TIMEOUT)
     {
         Serial.println("No answer: pulsing PWR_ON to switch the 9604 on...");
-        switchOn();
+        rb960xPowerOn(powerOnPin);
         status = rb960xBegin(&rb, Serial1, debugHandler);
     }
 
@@ -295,8 +266,9 @@ void loop()
     if ((messagePending != true) && (mtQueued != true))
     {
         /* Nothing left to do: switch the 9604 off to save power. */
-        Serial.println("Done: switching the 9604 off (PWR_ON held 2 s)...");
-        switchOff();
+        Serial.println("Done: switching the 9604 off...");
+        rb960xPowerOff(powerOnPin);
+        delay(powerOffSettleMs);
         modemReady = false;
         Serial.println("9604 off. Reset the board to send again.");
     }

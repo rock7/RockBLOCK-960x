@@ -391,6 +391,17 @@ void setup()
 
 Any `Stream` works, including `SoftwareSerial`.
 
+On a RockBLOCK 9604, wire a pin to PWR_ON_IN (26-pin connector pin 16) to switch the modem on and off from the sketch. Pass the pin number:
+
+```cpp
+const int powerOnPin = D2; // wired to PWR_ON_IN
+
+rb960xPowerOn(powerOnPin);  // short pulse: switches the 9604 on from its off state
+rb960xPowerOff(powerOnPin); // long pulse: detaches, saves settings and switches off
+```
+
+Both block for the length of the pulse (`RB960X_PWR_ON_PULSE_MS`, `RB960X_PWR_OFF_PULSE_MS`). After switching on, call `rb960xBegin()`. After switching off, give the module a few seconds to finish shutting down.
+
 | Sketch (in `examples/`) | What it does |
 | --- | --- |
 | `Basic` | Prints the modem's details. Any board |
