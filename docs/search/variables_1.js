@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['cellularimei_0',['cellularImei',['../structrb960x.html#a4294c3416b50e664691b67bd3c8cfd5e',1,'rb960x']]]
+  ['buf_0',['buf',['../structrb960xTrace__t.html#a56688c8b67e11367b2cd714e12d155c7',1,'rb960xTrace_t']]]
 ];

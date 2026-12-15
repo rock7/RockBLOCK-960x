@@ -238,4 +238,20 @@
 #define RB960X_GNSS_FIX_TIMEOUT_MS 180000UL
 #endif
 
+/* --------------------------------------------------------------------------
+ * 9604 PWR_ON_IN pulses (Arduino rb960xPowerOn() / rb960xPowerOff())
+ * ------------------------------------------------------------------------ */
+
+/* Switch-on pulse on PWR_ON_IN, in ms. The hardware docs give 0.1 to
+ * 0.9 s; 500 ms sits in the middle of that window. */
+#ifndef RB960X_PWR_ON_PULSE_MS
+#define RB960X_PWR_ON_PULSE_MS 500UL
+#endif
+
+/* Switch-off pulse on PWR_ON_IN, in ms. The hardware docs give 1.5 s or
+ * more; 2 s leaves a margin. */
+#ifndef RB960X_PWR_OFF_PULSE_MS
+#define RB960X_PWR_OFF_PULSE_MS 2000UL
+#endif
+
 #endif /* ROCKBLOCK960X_CONFIG_H */

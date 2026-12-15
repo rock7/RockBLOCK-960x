@@ -1544,6 +1544,18 @@ TEST_F(Rb960xReadMtBufferTest, MessageTooLargeIsDiscarded)
     EXPECT_EQ(RB960X_OK, rb960xAtProbe(&rb, 1000));
 }
 
+/* Debug handler calls, recorded by recordTrace(). */
+struct TraceCall
+{
+    atDebugDir_t dir;
+    std::string data;
+};
+
+static void recordTrace(atDebugDir_t dir, const char *data, size_t len, void *userData)
+{
+    static_cast<std::vector<TraceCall> *>(userData)->push_back({dir, std::string(data, len)});
+}
+
 /* 9604: the MT buffer is read hex encoded with AT+SBDR. */
 class Rb960xReadMtBuffer9604Test : public Rb960xSbdTest
 {
@@ -1623,6 +1635,40 @@ TEST_F(Rb960xReadMtBuffer9604Test, MalformedReplyKeepsMessage)
     replies["AT+SBDR"] = sbdr("World");
     ASSERT_EQ(RB960X_OK, readMt()); /* read again */
     EXPECT_EQ(std::string("World"), std::string(buf, length));
+}
+
+TEST_F(Rb960xReadMtBuffer9604Test, ReplyIsTracedInPiecesNotCharacters)
+{
+    const std::string msg = "Hello Claude from cloudloop";
+    std::vector<TraceCall> trace;
+    replies["AT+SBDR"] = sbdr(msg);
+    replies["AT"] = REPLY_OK;
+    atClientSetDebugHandler(&rb.at, recordTrace, &trace);
+
+    ASSERT_EQ(RB960X_OK, readMt());
+    EXPECT_EQ(msg, std::string(buf, length));
+
+    size_t cmd = trace.size();
+    for (size_t i = 0; i < trace.size(); i++)
+    {
+        if ((trace[i].dir == AT_DEBUG_TX) && (trace[i].data.find("AT+SBDR") != std::string::npos))
+        {
+            cmd = i;
+        }
+    }
+    ASSERT_LT(cmd + 1, trace.size());
+
+    /* "+SBDR:27,"" and 54 hex digits are exactly one 64-character piece.
+     * The AT client then traces the closing quote and OK as lines. */
+    std::string hex = sbdr(msg).substr(2, 64);
+    EXPECT_EQ(hex, trace[cmd + 1].data);
+    EXPECT_LE(trace.size() - (cmd + 1), 4U);
+
+    /* Restored: the next command is traced as usual. */
+    trace.clear();
+    EXPECT_EQ(RB960X_OK, rb960xAtProbe(&rb, 1000));
+    ASSERT_FALSE(trace.empty());
+    EXPECT_EQ(AT_DEBUG_TX, trace.front().dir);
 }
 
 TEST_F(Rb960xReadMtBuffer9604Test, EmptyBuffer)
@@ -2478,6 +2524,58 @@ TEST_F(Rb960xGnssTest, UrcInTheReplyIsSkipped)
     ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
     EXPECT_TRUE(fix.valid);
     EXPECT_FALSE(rb.ringAlert);
+}
+
+/* The reply is read a character at a time, but the debug handler gets it in
+ * pieces, not one call per character, and is restored afterwards. */
+TEST_F(Rb960xGnssTest, ReplyIsTracedInPiecesNotCharacters)
+{
+    std::vector<TraceCall> trace;
+    const std::string hex = pvtHex(PvtFields());
+    atClientSetDebugHandler(&rb.at, recordTrace, &trace);
+
+    ASSERT_EQ(RB960X_OK, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_TRUE(fix.valid);
+
+    size_t poll = trace.size();
+    for (size_t i = 0; i < trace.size(); i++)
+    {
+        if ((trace[i].dir == AT_DEBUG_TX) && (trace[i].data.find("AT+UGUBX") != std::string::npos))
+        {
+            poll = i;
+        }
+    }
+    ASSERT_LT(poll, trace.size());
+
+    std::string rx;
+    size_t rxCalls = 0;
+    for (size_t i = poll + 1; i < trace.size(); i++)
+    {
+        EXPECT_EQ(AT_DEBUG_RX, trace[i].dir);
+        rx += trace[i].data;
+        rxCalls++;
+    }
+    /* "+UGUBX: "<200 hex>"" is 211 characters: four 64-byte pieces, then OK. */
+    EXPECT_EQ(5U, rxCalls);
+    EXPECT_EQ("+UGUBX: \"" + hex + "\"OK", rx);
+
+    /* Restored: the next command is traced as usual. */
+    trace.clear();
+    bool on = false;
+    ASSERT_EQ(RB960X_OK, rb960xGnssIsOn(&rb, &on));
+    ASSERT_FALSE(trace.empty());
+    EXPECT_EQ(AT_DEBUG_TX, trace.front().dir);
+}
+
+TEST_F(Rb960xGnssTest, DebugHandlerRestoredAfterBadReply)
+{
+    std::vector<TraceCall> trace;
+    atClientSetDebugHandler(&rb.at, recordTrace, &trace);
+    replies[UBX_POLL] = "\r\n+UGUBX: \"no message\"\r\n\r\nOK\r\n";
+
+    EXPECT_EQ(RB960X_ERR_PROTOCOL, rb960xGnssGetFix(&rb, &fix));
+    EXPECT_EQ(reinterpret_cast<void *>(recordTrace), reinterpret_cast<void *>(rb.at.onDebug));
+    EXPECT_EQ(static_cast<void *>(&trace), rb.at.onDebugUserData);
 }
 
 TEST_F(Rb960xGnssTest, RingAlertInTheReplyIsRecorded)

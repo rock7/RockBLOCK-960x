@@ -798,12 +798,78 @@ static int rb960xHexValue(char c)
     return value;
 }
 
+/* Tracing for replies read raw a few characters at a time (AT+SBDR,
+ * AT+UGUBX). The AT client would pass every read to the debug handler,
+ * giving one call per character, so rb960xTraceBegin() pauses it and
+ * rb960xTraceAdd() collects the characters instead. They reach the handler
+ * in pieces of up to sizeof(buf), one per call, each line ending one.
+ * rb960xTraceEnd() passes on the rest and restores the handler. */
+typedef struct
+{
+    atDebugHandler_t handler;   /* The paused handler, or NULL. */
+    void *userData;
+    char buf[64];
+    size_t len;
+} rb960xTrace_t;
+
+static void rb960xTraceFlush(rb960xTrace_t *trace)
+{
+    if ((trace->handler != NULL) && (trace->len > 0U))
+    {
+        trace->handler(AT_DEBUG_RX, trace->buf, trace->len, trace->userData);
+    }
+    trace->len = 0U;
+}
+
+static void rb960xTraceBegin(rb960x_t *rb, rb960xTrace_t *trace)
+{
+    trace->handler = rb->at.onDebug;
+    trace->userData = rb->at.onDebugUserData;
+    trace->len = 0U;
+    atClientSetDebugHandler(&rb->at, NULL, NULL);
+}
+
+static void rb960xTraceAdd(rb960xTrace_t *trace, const char *data, size_t length)
+{
+    size_t i = 0U;
+
+    if (trace->handler != NULL)
+    {
+        for (i = 0U; i < length; i++)
+        {
+            if ((data[i] == '\r') || (data[i] == '\n'))
+            {
+                rb960xTraceFlush(trace);
+            }
+            else
+            {
+                trace->buf[trace->len] = data[i];
+                trace->len++;
+
+                if (trace->len == sizeof(trace->buf))
+                {
+                    rb960xTraceFlush(trace);
+                }
+            }
+        }
+    }
+}
+
+static void rb960xTraceEnd(rb960x_t *rb, rb960xTrace_t *trace)
+{
+    rb960xTraceFlush(trace);
+    atClientSetDebugHandler(&rb->at, trace->handler, trace->userData);
+}
+
 /* 9604: read the MT buffer with AT+SBDR. The reply is one text line,
  * +SBDR:<length>,"<hex data>", then OK. A full 270-byte message makes a
  * 550-character line, far longer than the line buffer, so the reply is
  * read raw: the header a byte at a time, then the hex data, decoded
  * straight into buf. The closing quote and OK are left to
  * atClientWaitFinal().
+ *
+ * The reply is traced in pieces (see rb960xTraceBegin()), up to the data's
+ * end; the rest is traced by the AT client as usual.
  *
  * A message too big for buf is read and thrown away. On a malformed reply
  * rb->mtWaiting stays set and the next call reads the buffer again (AT+SBDR
@@ -832,14 +898,21 @@ static rb960xStatus_t rb960xReadMtBufferHex(rb960x_t *rb, char *buf, size_t bufS
     bool haveDigit = false;
     bool tooLarge = false;
     bool errorReply = false;
+    rb960xTrace_t trace;
 
     status = rb960xWriteRaw(rb, cmd, sizeof(cmd) - 1U);
+    rb960xTraceBegin(rb, &trace);
 
     /* Find "+SBDR:", watching for an ERROR reply instead. */
     while ((status == RB960X_OK) && (matched < (sizeof(prefix) - 1U)))
     {
         status = rb960xReadRawExact(rb, &c, 1U);
         scanned++;
+
+        if (status == RB960X_OK)
+        {
+            rb960xTraceAdd(&trace, &c, 1U);
+        }
 
         if (status != RB960X_OK)
         {
@@ -886,6 +959,11 @@ static rb960xStatus_t rb960xReadMtBufferHex(rb960x_t *rb, char *buf, size_t bufS
     {
         status = rb960xReadRawExact(rb, &c, 1U);
 
+        if (status == RB960X_OK)
+        {
+            rb960xTraceAdd(&trace, &c, 1U);
+        }
+
         if (status != RB960X_OK)
         {
             /* Timed out or failed. */
@@ -920,6 +998,11 @@ static rb960xStatus_t rb960xReadMtBufferHex(rb960x_t *rb, char *buf, size_t bufS
         do
         {
             status = rb960xReadRawExact(rb, &c, 1U);
+
+            if (status == RB960X_OK)
+            {
+                rb960xTraceAdd(&trace, &c, 1U);
+            }
         } while ((status == RB960X_OK) && ((c == ' ') || (c == '"')));
     }
 
@@ -962,9 +1045,16 @@ static rb960xStatus_t rb960xReadMtBufferHex(rb960x_t *rb, char *buf, size_t bufS
             if ((status == RB960X_OK) && (n > 0U))
             {
                 status = rb960xReadRawExact(rb, chunk, n);
+
+                if (status == RB960X_OK)
+                {
+                    rb960xTraceAdd(&trace, chunk, n);
+                }
             }
         }
     }
+
+    rb960xTraceEnd(rb, &trace);
 
     /* Consume the rest of the reply, up to OK, unless it was ERROR (already
      * read). Done even after a bad reply, to keep the AT client in step. */
@@ -2007,6 +2097,8 @@ static int32_t rb960xUbxI4(const uint8_t *p)
  * the hex is joined up. Reads up to the final result code itself, so the AT
  * client is left in step.
  *
+ * The reply is traced in pieces (see rb960xTraceBegin()).
+ *
  * frame must hold RB960X_UBX_FRAME_LEN bytes. On RB960X_OK, *frameLen is
  * the number of bytes decoded (checked by the caller). */
 static rb960xStatus_t rb960xGnssPollPvt(rb960x_t *rb, uint8_t *frame, size_t *frameLen)
@@ -2018,6 +2110,7 @@ static rb960xStatus_t rb960xGnssPollPvt(rb960x_t *rb, uint8_t *frame, size_t *fr
      * URCs arriving in the middle of it. */
     static const size_t readMax = 1024U;
     rb960xStatus_t status = RB960X_OK;
+    rb960xTrace_t trace;
     char line[24];
     size_t lineLen = 0U;
     size_t readCount = 0U;
@@ -2031,10 +2124,16 @@ static rb960xStatus_t rb960xGnssPollPvt(rb960x_t *rb, uint8_t *frame, size_t *fr
     bool done = false;
 
     status = rb960xWriteRaw(rb, cmd, sizeof(cmd) - 1U);
+    rb960xTraceBegin(rb, &trace);
 
     while ((status == RB960X_OK) && (done != true))
     {
         n = atClientReadRaw(&rb->at, &c, 1U, RB960X_GNSS_CMD_TIMEOUT_MS);
+
+        if (n > 0)
+        {
+            rb960xTraceAdd(&trace, &c, 1U);
+        }
 
         if (n == 0)
         {
@@ -2129,11 +2228,15 @@ static rb960xStatus_t rb960xGnssPollPvt(rb960x_t *rb, uint8_t *frame, size_t *fr
         if ((status == RB960X_OK) && (done != true) && (readCount >= readMax))
         {
             /* Far more than a NAV-PVT reply: let the AT client find the
-             * final result code, so the next command starts clean. */
+             * final result code, so the next command starts clean. It
+             * traces as usual. */
+            rb960xTraceEnd(rb, &trace);
             (void)atClientWaitFinal(&rb->at, NULL, 0U, RB960X_GNSS_CMD_TIMEOUT_MS);
             status = RB960X_ERR_PROTOCOL;
         }
     }
+
+    rb960xTraceEnd(rb, &trace);
 
     if ((status == RB960X_OK) && ((badData == true) || (high >= 0) || (out == 0U)))
     {

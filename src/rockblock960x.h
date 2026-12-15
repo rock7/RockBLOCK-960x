@@ -1124,6 +1124,61 @@ inline rb960xStatus_t rb960xBegin(rb960x_t *rb, Stream &port,
 {
     return rb960xBegin(rb, &port, 0, debugHandler, debugUserData);
 }
+
+/**
+ * @brief Drive the RockBLOCK 9604's PWR_ON_IN pin (26-pin connector pin
+ *        16) high for @p pulseMs, then leave it low. Blocks for the pulse.
+ *
+ * On the board, PWR_ON_IN drives a MOSFET that pulls the 9604 module's own
+ * PWR_ON line low, so a high pulse here is what the module sees as a press
+ * of its power button. The board pulls PWR_ON_IN low, and the pin is left
+ * as an output driven low afterwards. The level is set before the pin is
+ * made an output, so it never glitches high.
+ *
+ * Most sketches want rb960xPowerOn() or rb960xPowerOff() instead.
+ */
+inline void rb960xPowerPulse(uint8_t pwrOnPin, unsigned long pulseMs)
+{
+    digitalWrite(pwrOnPin, LOW);
+    pinMode(pwrOnPin, OUTPUT);
+    digitalWrite(pwrOnPin, HIGH);
+    delay(pulseMs);
+    digitalWrite(pwrOnPin, LOW);
+}
+
+/**
+ * @brief Switch the RockBLOCK 9604 on with a short pulse on PWR_ON_IN.
+ *
+ * Only has an effect while the module is in its off state, for example
+ * after rb960xPowerOff() or AT+CPWROFF. A module that is already on ignores
+ * it. The module needs a few seconds to boot before it answers AT
+ * commands. rb960xBegin() keeps probing for #RB960X_INIT_ATTEMPTS x
+ * #RB960X_AT_PROBE_TIMEOUT_MS, so call it straight afterwards, and again
+ * if it times out. Pulse length: #RB960X_PWR_ON_PULSE_MS.
+ *
+ * @param pwrOnPin Arduino pin wired to PWR_ON_IN.
+ */
+inline void rb960xPowerOn(uint8_t pwrOnPin)
+{
+    rb960xPowerPulse(pwrOnPin, RB960X_PWR_ON_PULSE_MS);
+}
+
+/**
+ * @brief Gracefully switch the RockBLOCK 9604 off with a long pulse on
+ *        PWR_ON_IN.
+ *
+ * The module detaches from the network and saves its settings, then draws
+ * very little until rb960xPowerOn() or a power cycle. That takes a few
+ * seconds after the pulse ends, so wait before relying on it being off.
+ * Don't call it during an SBD session. Pulse length:
+ * #RB960X_PWR_OFF_PULSE_MS.
+ *
+ * @param pwrOnPin Arduino pin wired to PWR_ON_IN.
+ */
+inline void rb960xPowerOff(uint8_t pwrOnPin)
+{
+    rb960xPowerPulse(pwrOnPin, RB960X_PWR_OFF_PULSE_MS);
+}
 #endif
 
 #endif /* ROCKBLOCK960X_H */
