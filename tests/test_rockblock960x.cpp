@@ -181,6 +181,29 @@ TEST_F(Rb960xInitTest, TimesOutWhenModemNeverAnswers)
     EXPECT_EQ(RB960X_ERR_TIMEOUT, init());
     EXPECT_EQ(std::vector<std::string>(RB960X_INIT_ATTEMPTS, "AT"), commands);
     EXPECT_FALSE(rb.initialised);
+    EXPECT_EQ(0U, rb960xBytesReceived(&rb));
+}
+
+TEST_F(Rb960xInitTest, BytesReceivedShowsGarbageBeforeTimeout)
+{
+    /* Wrong baud rate: something comes back, but never an "OK". */
+    replies["AT"] = "\xf8\x80\x78";
+
+    EXPECT_EQ(RB960X_ERR_TIMEOUT, init());
+    EXPECT_EQ(3U * RB960X_INIT_ATTEMPTS, rb960xBytesReceived(&rb));
+}
+
+TEST_F(Rb960xInitTest, BytesReceivedRestartsAtInit)
+{
+    replies["AT"] = "\xf8";
+    EXPECT_EQ(RB960X_ERR_TIMEOUT, init());
+    EXPECT_NE(0U, rb960xBytesReceived(&rb));
+
+    replies.clear();
+    EXPECT_EQ(RB960X_ERR_TIMEOUT, init());
+    EXPECT_EQ(0U, rb960xBytesReceived(&rb));
+
+    EXPECT_EQ(0U, rb960xBytesReceived(nullptr));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1411,6 +1434,39 @@ TEST_F(Rb960xMoStatusTest, Codes9604)
     {
         EXPECT_EQ(c.second, sessionMoResult(&rb, replies, c.first)) << "MO status " << c.first;
     }
+}
+
+TEST(Rb960xStatusText, EveryValueHasItsOwnText)
+{
+    std::vector<std::string> seen;
+
+    for (int v = RB960X_ERR_NO_FIX; v <= RB960X_OK; v++)
+    {
+        const std::string text = rb960xStatusText((rb960xStatus_t)v);
+
+        EXPECT_NE("Unknown status", text) << v;
+        EXPECT_EQ(seen.end(), std::find(seen.begin(), seen.end(), text)) << text;
+        seen.push_back(text);
+    }
+    EXPECT_STREQ("OK", rb960xStatusText(RB960X_OK));
+    EXPECT_STREQ("Unknown status", rb960xStatusText((rb960xStatus_t)1));
+}
+
+TEST(Rb960xModelText, NamesModels)
+{
+    EXPECT_STREQ("RockBLOCK 9602", rb960xModelText(RB960X_MODEL_9602));
+    EXPECT_STREQ("RockBLOCK 9603", rb960xModelText(RB960X_MODEL_9603));
+    EXPECT_STREQ("RockBLOCK 9604", rb960xModelText(RB960X_MODEL_9604));
+    EXPECT_STREQ("Unknown", rb960xModelText(RB960X_MODEL_UNKNOWN));
+    EXPECT_STREQ("Unknown", rb960xModelText((rb960xModel_t)7));
+}
+
+TEST(Rb960xRatModeText, NamesModes)
+{
+    EXPECT_STREQ("LTE Cat M1", rb960xRatModeText(RB960X_RAT_LTE_CAT_M1));
+    EXPECT_STREQ("Satellite (SBD)", rb960xRatModeText(RB960X_RAT_SBD));
+    EXPECT_STREQ("Unknown", rb960xRatModeText(RB960X_RAT_UNKNOWN));
+    EXPECT_STREQ("Unknown", rb960xRatModeText((rb960xRatMode_t)7));
 }
 
 TEST(Rb960xMoStatusText, EveryValueHasText)

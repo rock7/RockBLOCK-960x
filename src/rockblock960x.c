@@ -1641,6 +1641,115 @@ const char *rb960xMoStatusText(rb960xMoStatus_t moResult)
     return text;
 }
 
+const char *rb960xStatusText(rb960xStatus_t status)
+{
+    const char *text = "Unknown status";
+
+    switch (status)
+    {
+        case RB960X_OK:
+            text = "OK";
+            break;
+        case RB960X_ERR_ARG:
+            text = "Bad argument";
+            break;
+        case RB960X_ERR_HAL:
+            text = "Port callbacks missing or invalid";
+            break;
+        case RB960X_ERR_TIMEOUT:
+            text = "The modem didn't respond in time";
+            break;
+        case RB960X_ERR_PROTOCOL:
+            text = "The modem returned an error or an unexpected reply";
+            break;
+        case RB960X_ERR_SESSION:
+            text = "The SBD session failed";
+            break;
+        case RB960X_ERR_NO_MESSAGE:
+            text = "No MT message to read";
+            break;
+        case RB960X_ERR_TOO_LARGE:
+            text = "The message is too large";
+            break;
+        case RB960X_ERR_INVALID_MODEL:
+            text = "Not supported by this model";
+            break;
+        case RB960X_ERR_WRONG_RAT:
+            text = "The 9604 is in the wrong RAT mode";
+            break;
+        case RB960X_ERR_BUSY:
+            text = "An asynchronous session is still running";
+            break;
+        case RB960X_ERR_PORT:
+            text = "The serial port couldn't be opened";
+            break;
+        case RB960X_ERR_MT_UNREAD:
+            text = "An MT message is waiting to be read";
+            break;
+        case RB960X_ERR_NO_SIGNAL:
+            text = "Not enough signal";
+            break;
+        case RB960X_ERR_GNSS_OFF:
+            text = "The GNSS receiver is off";
+            break;
+        case RB960X_ERR_NO_FIX:
+            text = "No GNSS fix in time";
+            break;
+        default:
+            break;
+    }
+
+    return text;
+}
+
+const char *rb960xModelText(rb960xModel_t model)
+{
+    const char *text = "Unknown";
+
+    switch (model)
+    {
+        case RB960X_MODEL_9602:
+            text = "RockBLOCK 9602";
+            break;
+        case RB960X_MODEL_9603:
+            text = "RockBLOCK 9603";
+            break;
+        case RB960X_MODEL_9604:
+            text = "RockBLOCK 9604";
+            break;
+        case RB960X_MODEL_UNKNOWN:
+        default:
+            break;
+    }
+
+    return text;
+}
+
+const char *rb960xRatModeText(rb960xRatMode_t mode)
+{
+    const char *text = "Unknown";
+
+    switch (mode)
+    {
+        case RB960X_RAT_LTE_CAT_M1:
+            text = "LTE Cat M1";
+            break;
+        case RB960X_RAT_SBD:
+            text = "Satellite (SBD)";
+            break;
+        case RB960X_RAT_UNKNOWN:
+        default:
+            break;
+    }
+
+    return text;
+}
+
+uint32_t rb960xBytesReceived(const rb960x_t *rb)
+{
+    return (rb != NULL) ? rb->at.rxBytes : 0U;
+}
+
 rb960xStatus_t rb960xGetSbdStatus(rb960x_t *rb, rb960xSbdStatus_t *sbdStatus)
 {
     /* Largest value each field can hold; MTMSN (field 3) may also be -1. */

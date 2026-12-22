@@ -19,6 +19,18 @@
  * 9604) only in a certain radio access technology (RAT) mode. These return
  * RB960X_ERR_INVALID_MODEL or RB960X_ERR_WRONG_RAT rather than sending a
  * command the modem would reject.
+ *
+ * Threads, cores and interrupts: the driver isn't thread safe. Use each
+ * rb960x_t from one thread (or one core) at a time, and never call the
+ * driver from an interrupt handler: its functions wait for replies. To
+ * share a context, hold your own mutex around every call, including
+ * rb960xProcess(). The atPort_t lock hooks aren't enough for this, as they
+ * only cover one AT command at a time. Interrupt handlers should set a flag
+ * for the main loop to act on.
+ *
+ * Callbacks (session, signal and ring) run inside rb960xProcess(), on
+ * whichever thread or core called it. They may call the driver, but
+ * rb960xProcess() doesn't return until they do.
  */
 #ifndef ROCKBLOCK960X_H
 #define ROCKBLOCK960X_H
@@ -63,7 +75,7 @@ typedef enum
     RB960X_OK = 0,                /**< Success. */
     RB960X_ERR_ARG = -1,          /**< Bad argument (NULL pointer, zero-length or too-small buffer, out-of-range option). */
     RB960X_ERR_HAL = -2,          /**< atClientInit() rejected the port callbacks. */
-    RB960X_ERR_TIMEOUT = -3,      /**< The modem didn't respond in time. */
+    RB960X_ERR_TIMEOUT = -3,      /**< The modem didn't respond in time. After rb960xBegin(), rb960xBytesReceived() says whether anything arrived at all. */
     RB960X_ERR_PROTOCOL = -4,     /**< The modem responded, but not with "OK" (e.g. "ERROR"). */
     RB960X_ERR_SESSION = -5,      /**< AT+SBDIX ran, but the MO status reported a failure (5 or higher). */
     RB960X_ERR_NO_MESSAGE = -6,   /**< AT+SBDRB ran, but the MT buffer was empty. */
@@ -381,7 +393,8 @@ typedef struct rb960x
  *         RB960X_ERR_ARG if @p rb is NULL,
  *         RB960X_ERR_PORT if the port couldn't be opened,
  *         or the error from rb960xInit(). On any failure the port is closed
- *         again.
+ *         again. On RB960X_ERR_TIMEOUT, rb960xBytesReceived() helps to tell
+ *         a wiring or power fault from a wrong baud rate.
  */
 rb960xStatus_t rb960xBegin(rb960x_t *rb, atPortDevice_t device, uint32_t baud,
                              atDebugHandler_t debugHandler, void *debugUserData);
@@ -398,6 +411,26 @@ rb960xStatus_t rb960xBegin(rb960x_t *rb, atPortDevice_t device, uint32_t baud,
  * @return RB960X_OK, or RB960X_ERR_ARG if @p rb is NULL.
  */
 rb960xStatus_t rb960xEnd(rb960x_t *rb);
+
+/**
+ * @brief Count the bytes received from the modem, whatever they were.
+ *
+ * Counts from the last rb960xBegin() or rb960xInit(), and can still be read
+ * after either has failed. Use it to see why one returned
+ * RB960X_ERR_TIMEOUT:
+ * - 0: nothing arrived. Check the power and the wiring, TX and RX first:
+ *   the RockBLOCK names its pins from the host's side, so its TXD is an
+ *   input and its RXD an output.
+ * - More than 0: something arrived, but not a reply to "AT". Check the baud
+ *   rate (115200 for the 9604, 19200 for the 9602 and 9603).
+ *
+ * Wraps at 2^32.
+ *
+ * @param[in] rb  Context passed to rb960xBegin() or rb960xInit().
+ *
+ * @return Bytes received, or 0 if @p rb is NULL.
+ */
+uint32_t rb960xBytesReceived(const rb960x_t *rb);
 
 /**
  * @brief Initialise a driver context and identify the connected modem.
@@ -759,6 +792,36 @@ rb960xStatus_t rb960xReadMtBuffer(rb960x_t *rb, char *buf, size_t bufSize, size_
 const char *rb960xMoStatusText(rb960xMoStatus_t moResult);
 
 /**
+ * @brief Describe a status code, for logging and display.
+ *
+ * @param[in] status  Any rb960xStatus_t.
+ *
+ * @return A constant string; never NULL. "Unknown status" for a value that
+ *         isn't in rb960xStatus_t.
+ */
+const char *rb960xStatusText(rb960xStatus_t status);
+
+/**
+ * @brief Name a model, e.g. "RockBLOCK 9604".
+ *
+ * @param[in] model  Usually rb960x_t::model.
+ *
+ * @return A constant string; never NULL. "Unknown" for
+ *         RB960X_MODEL_UNKNOWN or a value that isn't in rb960xModel_t.
+ */
+const char *rb960xModelText(rb960xModel_t model);
+
+/**
+ * @brief Name a RAT mode: "LTE Cat M1" or "Satellite (SBD)".
+ *
+ * @param[in] mode  Usually rb960x_t::ratMode.
+ *
+ * @return A constant string; never NULL. "Unknown" for RB960X_RAT_UNKNOWN
+ *         or a value that isn't in rb960xRatMode_t.
+ */
+const char *rb960xRatModeText(rb960xRatMode_t mode);
+
+/**
  * @brief Read the state of the SBD buffers and ring alert (AT+SBDSX).
  *
  * A local command: no session, no credits.
@@ -830,7 +893,7 @@ void rb960xSetRingCallback(rb960x_t *rb, rb960xRingCallback_t callback, void *us
  * @brief Service the modem: dispatch URCs, finish asynchronous sessions and
  *        poll the signal.
  *
- * Never blocks for long. Each call does one of:
+ * Each call does one of:
  * - If an asynchronous session is running: checks whether it has finished
  *   (or timed out) and, if so, calls its callback.
  * - Otherwise: reads any pending modem output and dispatches URCs (notably
@@ -840,6 +903,15 @@ void rb960xSetRingCallback(rb960x_t *rb, rb960xRingCallback_t callback, void *us
  *   session, sends AT+CSQF and calls the signal callback.
  *
  * Call this regularly from the application's main or idle loop.
+ *
+ * It doesn't wait for a session to finish, but it isn't instant either.
+ * The signal poll waits for the reply to AT+CSQF, normally a few
+ * milliseconds but up to RB960X_DEFAULT_TIMEOUT_MS if the modem doesn't
+ * answer. The callbacks run inside it too, so it also takes as long as they
+ * do, including any driver calls they make.
+ *
+ * Don't call it from an interrupt handler, or from one thread or core while
+ * another is using the same context.
  *
  * @param[in,out] rb  Initialised context. Does nothing if NULL.
  */

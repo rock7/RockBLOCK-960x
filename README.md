@@ -184,9 +184,10 @@ rb960xGnssFix_t fix;
 rb960xGnssPowerOn(&rb);
 if (rb960xGnssWaitForFix(&rb, RB960X_GNSS_FIX_TIMEOUT_MS, &fix) == RB960X_OK)
 {
-    // Latitude and longitude are integers, degrees x 10^7, so no floating point is needed on a microcontroller.
-    printf("%.7f, %.7f\n", fix.latitude / 1e7, fix.longitude / 1e7);
-    printf("%u satellites, accurate to %.1f m\n", fix.satellites, fix.horizontalAccuracyMm / 1000.0);
+    // Integers throughout, so no floating point is needed on a microcontroller.
+    // Latitude and longitude are degrees x 10^7: 515074000 is 51.5074 N.
+    printf("%ld, %ld\n", (long)fix.latitude, (long)fix.longitude);
+    printf("%u satellites, accurate to %lu mm\n", (unsigned)fix.satellites, (unsigned long)fix.horizontalAccuracyMm);
 }
 rb960xGnssPowerOff(&rb); // saves power
 ```

@@ -388,6 +388,23 @@ TEST_F(AtClientTest, ReadRawReturnsAvailableBytes)
     EXPECT_EQ(0, memcmp(buf, "abcdef", 6));
 }
 
+TEST_F(AtClientTest, CountsBytesFromEveryKindOfRead)
+{
+    char buf[4];
+
+    mock.inject("ab> ");
+    EXPECT_EQ(AT_OK, atClientWaitFor(&client, "> ", 100));
+    EXPECT_EQ(4U, client.rxBytes);
+
+    mock.inject("abcd");
+    EXPECT_EQ(4, atClientReadRaw(&client, buf, sizeof(buf), 100));
+    EXPECT_EQ(8U, client.rxBytes);
+
+    mock.inject("\r\nX\r\n");
+    atClientProcess(&client);
+    EXPECT_EQ(13U, client.rxBytes);
+}
+
 TEST_F(AtClientTest, ReadRawTimesOutWhenSilent)
 {
     char buf[16];
