@@ -38,52 +38,6 @@ static void printHelp(const char * progName)
     printf("  -h, --help     Display this help message\n");
 }
 
-static const char * modelStr(rb960xModel_t model)
-{
-    const char * str = "Unknown";
-
-    switch (model)
-    {
-        case RB960X_MODEL_9602:
-            str = "RockBLOCK 9602";
-        break;
-
-        case RB960X_MODEL_9603:
-            str = "RockBLOCK 9603";
-        break;
-
-        case RB960X_MODEL_9604:
-            str = "RockBLOCK 9604";
-        break;
-
-        default:
-        break;
-    }
-
-    return str;
-}
-
-static const char * ratStr(rb960xRatMode_t rat)
-{
-    const char * str = "Unknown";
-
-    switch (rat)
-    {
-        case RB960X_RAT_LTE_CAT_M1:
-            str = "LTE Cat M1";
-        break;
-
-        case RB960X_RAT_SBD:
-            str = "Satellite (SBD)";
-        break;
-
-        default:
-        break;
-    }
-
-    return str;
-}
-
 static void debugHandler(atDebugDir_t dir, const char * data, size_t len, void * userData)
 {
     (void)userData;
@@ -223,11 +177,11 @@ int main(int argc, char * argv[])
                 }
             }
 
-            printf("Modem:                       %s\n", modelStr(rb.model));
+            printf("Modem:                       %s\n", rb960xModelText(rb.model));
             if (rb.model == RB960X_MODEL_9604)
             {
                 printf("Serial:                      %s\n", rb.serial); // RB9604 has serial, RB9603 and RB9602 just gave IMEI
-                printf("Current RAT:                 %s\n", ratStr(rb.ratMode));
+                printf("Current RAT:                 %s\n", rb960xRatModeText(rb.ratMode));
                 printf("Cellular IMEI:               %s\n", rb.cellularImei);
                 printf("Cellular ICCID:              %s\n", iccid);
                 printf("Cellular Firmware Version:   %s\n", cellularVersion);
@@ -247,7 +201,8 @@ int main(int argc, char * argv[])
         }
         else
         {
-            fprintf(stderr, "%s: failed to initialise rb960x instance\n", argv[0]);
+            fprintf(stderr, "%s: failed to initialise rb960x instance: %s (%u bytes received)\n", argv[0],
+                    rb960xStatusText(status), (unsigned int)rb960xBytesReceived(&rb));
             rVal = -FAILED_TO_INITIALISE_RB_INSTANCE;
         }
 

@@ -114,6 +114,8 @@ Functions</h2></td></tr>
 <tr class="separator:a27aedd5b7a5d853e51fcfdda4d5c2ea6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae8cad6d30f87484bd0f06877a3a292c5" id="r_ae8cad6d30f87484bd0f06877a3a292c5"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#ae8cad6d30f87484bd0f06877a3a292c5">atDebug</a> (const <a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *c, <a class="el" href="at__client_8h.html#a8c13072a65b6ed320a5793af693f6ebf">atDebugDir_t</a> dir, const void *data, size_t len)</td></tr>
 <tr class="separator:ae8cad6d30f87484bd0f06877a3a292c5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1893054ec7cfe713635ab51c180ce1b8" id="r_a1893054ec7cfe713635ab51c180ce1b8"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#a1893054ec7cfe713635ab51c180ce1b8">portRead</a> (<a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *c, void *buf, size_t len)</td></tr>
+<tr class="separator:a1893054ec7cfe713635ab51c180ce1b8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa1b94a6a329a287589eb85b63838379d" id="r_aa1b94a6a329a287589eb85b63838379d"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#aa1b94a6a329a287589eb85b63838379d">dispatchUrc</a> (const <a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *c, const char *line)</td></tr>
 <tr class="separator:aa1b94a6a329a287589eb85b63838379d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a498798f32cf076b02bd1f81092460c75" id="r_a498798f32cf076b02bd1f81092460c75"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#a498798f32cf076b02bd1f81092460c75">appendResponse</a> (<a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *c, const char *line)</td></tr>
@@ -150,12 +152,12 @@ Functions</h2></td></tr>
 <tr class="separator:adb3b5a62f4d2a1ac42c551ed7080318d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:abc48b7ef0b9cd402a30b2f71e583b8cc" id="r_abc48b7ef0b9cd402a30b2f71e583b8cc"><td class="memItemLeft" align="right" valign="top"><a class="el" href="at__client_8h.html#a2cb20cfd9b1c2513437de7e092910a53">atStatus_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#abc48b7ef0b9cd402a30b2f71e583b8cc">atClientWaitFinal</a> (<a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *client, char *resp, size_t respSize, uint32_t timeoutMs)</td></tr>
 <tr class="separator:abc48b7ef0b9cd402a30b2f71e583b8cc"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ab478fece834a4b5a5a61998730056b7a" id="r_ab478fece834a4b5a5a61998730056b7a"><td class="memItemLeft" align="right" valign="top"><a class="el" href="at__client_8h.html#a2cb20cfd9b1c2513437de7e092910a53">atStatus_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#ab478fece834a4b5a5a61998730056b7a">atClientWaitFor</a> (const <a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *client, const char *pattern, uint32_t timeoutMs)</td></tr>
-<tr class="separator:ab478fece834a4b5a5a61998730056b7a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a693473888bf09ac3eb24e070cd8ce8b4" id="r_a693473888bf09ac3eb24e070cd8ce8b4"><td class="memItemLeft" align="right" valign="top"><a class="el" href="at__client_8h.html#a2cb20cfd9b1c2513437de7e092910a53">atStatus_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#a693473888bf09ac3eb24e070cd8ce8b4">atClientWaitFor</a> (<a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *client, const char *pattern, uint32_t timeoutMs)</td></tr>
+<tr class="separator:a693473888bf09ac3eb24e070cd8ce8b4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af6889fd442da3efe076f9d65cf670009" id="r_af6889fd442da3efe076f9d65cf670009"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#af6889fd442da3efe076f9d65cf670009">atClientWriteRaw</a> (const <a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *client, const void *data, size_t len)</td></tr>
 <tr class="separator:af6889fd442da3efe076f9d65cf670009"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ad2be3b393f6df212c4c3835811027530" id="r_ad2be3b393f6df212c4c3835811027530"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#ad2be3b393f6df212c4c3835811027530">atClientReadRaw</a> (const <a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *client, void *buf, size_t len, uint32_t timeoutMs)</td></tr>
-<tr class="separator:ad2be3b393f6df212c4c3835811027530"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a3e851f30021b5a22d8e1d1f1baad3954" id="r_a3e851f30021b5a22d8e1d1f1baad3954"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#a3e851f30021b5a22d8e1d1f1baad3954">atClientReadRaw</a> (<a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *client, void *buf, size_t len, uint32_t timeoutMs)</td></tr>
+<tr class="separator:a3e851f30021b5a22d8e1d1f1baad3954"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae8f503aed41010361d41c7ca8ca080e6" id="r_ae8f503aed41010361d41c7ca8ca080e6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#ae8f503aed41010361d41c7ca8ca080e6">atClientProcess</a> (<a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *client)</td></tr>
 <tr class="separator:ae8f503aed41010361d41c7ca8ca080e6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2164c3cfa0ef724b6b6acb4d66b7165b" id="r_a2164c3cfa0ef724b6b6acb4d66b7165b"><td class="memItemLeft" align="right" valign="top"><a class="el" href="at__client_8h.html#a2cb20cfd9b1c2513437de7e092910a53">atStatus_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="at__client_8c.html#a2164c3cfa0ef724b6b6acb4d66b7165b">atClientRegisterUrc</a> (<a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *client, const char *prefix, <a class="el" href="at__client_8h.html#a830ef5a74a3586581c11211ed640de96">atLineHandler_t</a> handler, void *userData)</td></tr>
@@ -362,8 +364,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="ad2be3b393f6df212c4c3835811027530" name="ad2be3b393f6df212c4c3835811027530"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ad2be3b393f6df212c4c3835811027530">&#9670;&#160;</a></span>atClientReadRaw()</h2>
+<a id="a3e851f30021b5a22d8e1d1f1baad3954" name="a3e851f30021b5a22d8e1d1f1baad3954"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3e851f30021b5a22d8e1d1f1baad3954">&#9670;&#160;</a></span>atClientReadRaw()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -371,7 +373,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="memname">int atClientReadRaw </td>
           <td>(</td>
-          <td class="paramtype">const <a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *&#160;</td>
+          <td class="paramtype"><a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *&#160;</td>
           <td class="paramname"><em>client</em>, </td>
         </tr>
         <tr>
@@ -650,9 +652,9 @@ Functions</h2></td></tr>
 <p>Optional debug / trace handler for viewing AT traffic. Pass NULL to disable. When set, the handler is invoked with:</p>
 <ul>
 <li>AT_DEBUG_TX for every command sent (without the line terminator) and every <a class="el" href="at__client_8h.html#af6889fd442da3efe076f9d65cf670009">atClientWriteRaw()</a> payload;</li>
-<li>AT_DEBUG_RX for every complete received line (echoes, information lines, finals and URCs alike) and every <a class="el" href="at__client_8h.html#ad2be3b393f6df212c4c3835811027530">atClientReadRaw()</a> chunk.</li>
+<li>AT_DEBUG_RX for every complete received line (echoes, information lines, finals and URCs alike) and every <a class="el" href="at__client_8h.html#a3e851f30021b5a22d8e1d1f1baad3954">atClientReadRaw()</a> chunk.</li>
 </ul>
-<p>Bytes consumed by <a class="el" href="at__client_8h.html#ab478fece834a4b5a5a61998730056b7a">atClientWaitFor()</a> prompt matching are not traced. The handler runs in the calling context; keep it fast (e.g. printf). </p>
+<p>Bytes consumed by <a class="el" href="at__client_8h.html#a693473888bf09ac3eb24e070cd8ce8b4">atClientWaitFor()</a> prompt matching are not traced. The handler runs in the calling context; keep it fast (e.g. printf). </p>
 
 </div>
 </div>
@@ -761,8 +763,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="ab478fece834a4b5a5a61998730056b7a" name="ab478fece834a4b5a5a61998730056b7a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab478fece834a4b5a5a61998730056b7a">&#9670;&#160;</a></span>atClientWaitFor()</h2>
+<a id="a693473888bf09ac3eb24e070cd8ce8b4" name="a693473888bf09ac3eb24e070cd8ce8b4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a693473888bf09ac3eb24e070cd8ce8b4">&#9670;&#160;</a></span>atClientWaitFor()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -770,7 +772,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="memname"><a class="el" href="at__client_8h.html#a2cb20cfd9b1c2513437de7e092910a53">atStatus_t</a> atClientWaitFor </td>
           <td>(</td>
-          <td class="paramtype">const <a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *&#160;</td>
+          <td class="paramtype"><a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *&#160;</td>
           <td class="paramname"><em>client</em>, </td>
         </tr>
         <tr>
@@ -1268,6 +1270,48 @@ Functions</h2></td></tr>
           <td class="paramtype">const char *&#160;</td>
           <td class="paramname"><em>line</em></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a1893054ec7cfe713635ab51c180ce1b8" name="a1893054ec7cfe713635ab51c180ce1b8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1893054ec7cfe713635ab51c180ce1b8">&#9670;&#160;</a></span>portRead()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">static int portRead </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="at__client_8h.html#aac7411385e737651f2ffeb8e53c642e3">atClient_t</a> *&#160;</td>
+          <td class="paramname"><em>c</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *&#160;</td>
+          <td class="paramname"><em>buf</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t&#160;</td>
+          <td class="paramname"><em>len</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
         </tr>
       </table>
   </td>

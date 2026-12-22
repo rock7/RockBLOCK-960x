@@ -10,7 +10,8 @@
  *     and treat its fields as private. The same type on every platform;
  *     each port keeps its own state in the @c sys union.
  *   - atPortDevice_t: what to open. Arduino: a Stream pointer such as
- *     &Serial1. Everywhere else: a device path or name, such as
+ *     &Serial1. Raspberry Pi Pico: an atPortPicoUart_t, giving the UART and
+ *     its pins. Everywhere else: a device path or name, such as
  *     "/dev/ttyUSB0" on Linux or "/dev/cu.usbserial-XXXX" on macOS.
  *
  * Most applications don't use this directly: rb960xBegin() opens the port
@@ -31,7 +32,13 @@
  * the function names never clash. If the target opens something other than
  * a path or a Stream, write a header that defines atPortDevice_t and build
  * with -DAT_PORT_HEADER="\"my_port.h\"". It must not include platform
- * headers either.
+ * headers either. If src/util.h has no DELAY_MS() and MILLIS() for the
+ * target, supply them with RB960X_PLATFORM_HEADER (see there).
+ *
+ * Besides the port, a build needs at_client.c, rockblock960x.c,
+ * rockblock960x_begin.c and util.c from src/. It doesn't need
+ * crossplatform.c, which is only for the desktop examples. ports/pico is a
+ * complete example for a microcontroller.
  */
 
 #ifndef AT_PORT_H
@@ -67,7 +74,7 @@ typedef struct atPortHandle
     union
     {
         int fd;         /**< File descriptor (the POSIX port: Linux and macOS). */
-        void *ptr;      /**< The platform's port object (Arduino: the Stream). */
+        void *ptr;      /**< The platform's port object (Arduino: the Stream; Pico: the UART's receive buffer). */
     } sys;              /**< Platform state, used only by the port's own source file. */
 } atPortHandle_t;
 
@@ -79,7 +86,8 @@ typedef struct atPortHandle
  * @param[in]  baud    Baud rate. Linux and macOS: 9600, 19200, 38400,
  *                     57600, 115200 or 230400; Linux also 460800 and
  *                     921600. Arduino: ignored; call begin() on the stream
- *                     before opening.
+ *                     before opening. Raspberry Pi Pico: any rate the UART
+ *                     can make.
  *
  * @return 0 on success, -1 on failure (on Linux and macOS, errno says why).
  */

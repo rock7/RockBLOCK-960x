@@ -101,6 +101,19 @@ static void atDebug(const atClient_t *c, atDebugDir_t dir, const void *data, siz
     }
 }
 
+/* Every read from the port goes through here, so rxBytes counts them all. */
+static int portRead(atClient_t *c, void *buf, size_t len)
+{
+    const int n = c->port->read(c->port->userData, buf, len);
+
+    if (n > 0)
+    {
+        c->rxBytes += (uint32_t)n;
+    }
+
+    return n;
+}
+
 /* ------------------------------------------------------------------ */
 /* Line handling                                                       */
 /* ------------------------------------------------------------------ */
@@ -310,7 +323,7 @@ static int pump(atClient_t *c)
 
     while (reading)
     {
-        n = c->port->read(c->port->userData, chunk, sizeof(chunk));
+        n = portRead(c, chunk, sizeof(chunk));
 
         if (n < 0)
         {
@@ -653,7 +666,7 @@ atStatus_t atClientWaitFinal(atClient_t *client, char *resp,
     return status;
 }
 
-atStatus_t atClientWaitFor(const atClient_t *client, const char *pattern,
+atStatus_t atClientWaitFor(atClient_t *client, const char *pattern,
                            uint32_t timeoutMs)
 {
     size_t matched = 0;
@@ -676,11 +689,10 @@ atStatus_t atClientWaitFor(const atClient_t *client, const char *pattern,
 
         while (atExpired(client, start, timeoutMs) != true)
         {
-            n = client->port->read(client->port->userData, &byte, 1);
+            n = portRead(client, &byte, 1);
 
             if (n < 0)
             {
-                atUnlock(client);
                 status = AT_ERR_IO;
                 break;
             }
@@ -695,7 +707,6 @@ atStatus_t atClientWaitFor(const atClient_t *client, const char *pattern,
                 matched++;
                 if (matched == patLen)
                 {
-                    atUnlock(client);
                     status = AT_OK;
                     break;
                 }
@@ -725,7 +736,7 @@ int atClientWriteRaw(const atClient_t *client, const void *data, size_t len)
     return rc;
 }
 
-int atClientReadRaw(const atClient_t *client, void *buf, size_t len,
+int atClientReadRaw(atClient_t *client, void *buf, size_t len,
                     uint32_t timeoutMs)
 {
     uint32_t start = 0;
@@ -738,7 +749,7 @@ int atClientReadRaw(const atClient_t *client, void *buf, size_t len,
         start = atNow(client);
         while (reading)
         {
-            int n = client->port->read(client->port->userData, buf, len);
+            int n = portRead(client, buf, len);
 
             if (n != 0)
             {

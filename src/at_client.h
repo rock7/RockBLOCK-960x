@@ -190,7 +190,16 @@ typedef struct atPort
      */
     void (*yield)(void *userData);
 
-    /** Optional recursive-safe mutex hooks for multi-threaded use. */
+    /**
+     * Optional mutex hooks, held for the length of one AT command or one
+     * atClientProcess(). URC, line and debug handlers run with the lock
+     * held.
+     *
+     * They only keep single commands apart. They don't make the rb960x
+     * driver thread safe: many of its functions send several commands, and
+     * its context isn't covered. See the "Threads, cores and interrupts"
+     * notes in rockblock960x.h.
+     */
     void (*lock)(void *userData);
     void (*unlock)(void *userData);
 } atPort_t;
@@ -255,6 +264,9 @@ typedef struct atClient
     bool gotFinal;
     atStatus_t finalStatus;
     int lastErrorCode; /* numeric part of +CME/+CMS ERROR */
+
+    /* Bytes read from the port since atClientInit(), whatever they were. */
+    uint32_t rxBytes;
 
     /* Command started with atClientSendCmdAsync(), finished by
      * atClientPollCmd(). */
@@ -355,7 +367,7 @@ atStatus_t atClientWaitFinal(atClient_t *client, char *resp,
  *
  * @return AT_OK when matched, AT_ERR_TIMEOUT or AT_ERR_IO otherwise.
  */
-atStatus_t atClientWaitFor(const atClient_t *client, const char *pattern,
+atStatus_t atClientWaitFor(atClient_t *client, const char *pattern,
                            uint32_t timeoutMs);
 
 /**
@@ -370,7 +382,7 @@ int atClientWriteRaw(const atClient_t *client, const void *data, size_t len);
  * Bytes returned here bypass the line parser (use for binary socket reads).
  * @return number of bytes read (0 on timeout), or negative on error.
  */
-int atClientReadRaw(const atClient_t *client, void *buf, size_t len,
+int atClientReadRaw(atClient_t *client, void *buf, size_t len,
                     uint32_t timeoutMs);
 
 /**

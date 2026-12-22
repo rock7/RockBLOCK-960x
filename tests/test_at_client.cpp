@@ -372,6 +372,26 @@ TEST_F(AtClientTest, PromptPayloadFinalFlow)
     EXPECT_NE(std::string::npos, mock.tx.find("hello world\x1a"));
 }
 
+TEST_F(AtClientTest, WaitForReleasesTheLockOnce)
+{
+    static int depth;
+
+    depth = 0;
+    mock.port.lock = [](void *) { depth++; };
+    mock.port.unlock = [](void *) { depth--; };
+
+    mock.inject("> ");
+    EXPECT_EQ(AT_OK, atClientWaitFor(&client, "> ", 200));
+    EXPECT_EQ(0, depth);
+
+    EXPECT_EQ(AT_ERR_TIMEOUT, atClientWaitFor(&client, "> ", 200));
+    EXPECT_EQ(0, depth);
+
+    mock.failRead = true;
+    EXPECT_EQ(AT_ERR_IO, atClientWaitFor(&client, "> ", 200));
+    EXPECT_EQ(0, depth);
+}
+
 TEST_F(AtClientTest, WaitForTimesOutWithoutPattern)
 {
     mock.inject("nothing to see");
@@ -386,6 +406,23 @@ TEST_F(AtClientTest, ReadRawReturnsAvailableBytes)
     int n = atClientReadRaw(&client, buf, sizeof(buf), 100);
     ASSERT_EQ(6, n);
     EXPECT_EQ(0, memcmp(buf, "abcdef", 6));
+}
+
+TEST_F(AtClientTest, CountsBytesFromEveryKindOfRead)
+{
+    char buf[4];
+
+    mock.inject("ab> ");
+    EXPECT_EQ(AT_OK, atClientWaitFor(&client, "> ", 100));
+    EXPECT_EQ(4U, client.rxBytes);
+
+    mock.inject("abcd");
+    EXPECT_EQ(4, atClientReadRaw(&client, buf, sizeof(buf), 100));
+    EXPECT_EQ(8U, client.rxBytes);
+
+    mock.inject("\r\nX\r\n");
+    atClientProcess(&client);
+    EXPECT_EQ(13U, client.rxBytes);
 }
 
 TEST_F(AtClientTest, ReadRawTimesOutWhenSilent)

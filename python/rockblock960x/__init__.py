@@ -47,6 +47,9 @@ __all__ = [
     "RatMode",
     "MoStatus",
     "mo_status_text",
+    "status_text",
+    "model_text",
+    "rat_mode_text",
     "MO_MAX",
     "MT_MAX",
     "SBDIX_TIMEOUT_MS",
@@ -172,6 +175,21 @@ def _check(status: int, what: str) -> None:
 def mo_status_text(mo_result: int) -> str:
     """rb960xMoStatusText(): the AT command guide's description of an MO status."""
     return _n.rb960xMoStatusText(int(mo_result)).decode()
+
+
+def status_text(status: int) -> str:
+    """rb960xStatusText(): describes a Status, e.g. RockBlock960xError.status."""
+    return _n.rb960xStatusText(int(status)).decode()
+
+
+def model_text(model: int) -> str:
+    """rb960xModelText(): the name of a Model, e.g. "RockBLOCK 9604"."""
+    return _n.rb960xModelText(int(model)).decode()
+
+
+def rat_mode_text(mode: int) -> str:
+    """rb960xRatModeText(): the name of a RatMode, e.g. "LTE Cat M1"."""
+    return _n.rb960xRatModeText(int(mode)).decode()
 
 
 @dataclass(frozen=True)
@@ -547,6 +565,15 @@ class RockBlock960x:
     def session_count(self) -> int:
         """SBD sessions started since begin(), to keep an eye on cost."""
         return int(_n.rb960xPySessionCount(self._rbp))
+
+    @property
+    def bytes_received(self) -> int:
+        """Bytes received from the modem since begin(), whatever they were.
+
+        Still readable after begin() has failed with ERR_TIMEOUT: 0 points to
+        power or wiring, more than 0 to the wrong baud rate.
+        """
+        return int(_n.rb960xBytesReceived(self._rbp))
 
     # ---- SBD sessions -------------------------------------------------------------
 

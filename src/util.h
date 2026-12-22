@@ -18,6 +18,12 @@
  * and the versions below are skipped. */
 #if defined(RB960X_TEST_CLOCK)
 #include "test_time.h"
+/* A platform not covered below supplies DELAY_MS(ms) and MILLIS() in a
+ * header of its own, named by the build:
+ * -DRB960X_PLATFORM_HEADER="\"my_platform.h\"". MILLIS() is a uint32_t count
+ * of milliseconds that wraps at 2^32. See ports/pico for an example. */
+#elif defined(RB960X_PLATFORM_HEADER)
+#include RB960X_PLATFORM_HEADER
 #endif
 
 #ifdef __cplusplus
@@ -100,7 +106,7 @@ extern "C" {
 
 /* ------------------------------------------------------------------ */
 #else
-#error "DELAY_MS: unsupported platform - define DELAY_MS(ms) before including utils.h"
+#error "DELAY_MS: unsupported platform - define DELAY_MS(ms) in a header named by RB960X_PLATFORM_HEADER"
 #endif
 
 #endif /* DELAY_MS */
@@ -159,7 +165,7 @@ static inline uint32_t utilMillisPosix(void)
 
 /* ------------------------------------------------------------------ */
 #else
-#error "MILLIS: unsupported platform - define MILLIS() before including utils.h"
+#error "MILLIS: unsupported platform - define MILLIS() in a header named by RB960X_PLATFORM_HEADER"
 #endif
 
 #endif /* MILLIS */

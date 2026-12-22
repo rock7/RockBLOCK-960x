@@ -1,6 +1,8 @@
 # RockBLOCK-960x — desktop build (Linux, macOS and Windows) and the shared library
 # consumed by the Python bindings. Arduino/PlatformIO never see this file;
 # they compile src/ directly via library.properties / library.json.
+# In a Raspberry Pi Pico (pico-sdk) project it only adds the rockblock960x
+# target from ports/pico.
 #
 # Target usage:
 #   cmake -B build && cmake --build build && ctest --test-dir build
@@ -28,6 +30,38 @@ if(NOT ROCKBLOCK960X_VERSION)
 endif()
 
 project(rockblock960x VERSION ${ROCKBLOCK960X_VERSION} LANGUAGES C)
+
+# --- Which serial port to build ----------------------------------------------
+# auto picks from the platform. "none" leaves the port out: use rb960xInit()
+# with your own callbacks. Not a cache variable if the embedding project has
+# already set it, as CMake would then discard that value.
+if(NOT DEFINED RB960X_PORT)
+    set(RB960X_PORT "auto" CACHE STRING "Serial port to build: auto, posix, windows, pico or none")
+endif()
+
+set(_rb960x_port ${RB960X_PORT})
+if(_rb960x_port STREQUAL "auto")
+    if((CMAKE_SYSTEM_NAME STREQUAL "Linux") OR APPLE)
+        set(_rb960x_port posix)
+    elseif(WIN32)
+        set(_rb960x_port windows)
+    elseif(TARGET pico_stdlib)
+        set(_rb960x_port pico)
+    else()
+        set(_rb960x_port none)
+    endif()
+endif()
+
+if(NOT _rb960x_port MATCHES "^(posix|windows|pico|none)$")
+    message(FATAL_ERROR "RB960X_PORT is \"${RB960X_PORT}\": use auto, posix, windows, pico or none")
+endif()
+
+# The Pico builds its own rockblock960x target. The rest of this file is for
+# desktops.
+if(_rb960x_port STREQUAL "pico")
+    add_subdirectory(ports/pico)
+    return()
+endif()
 
 # Visual Studio (MSVC): its default C mode predates parts of C99 the code
 # uses, so build as C11 (/std:c11, Visual Studio 2019 16.8 or later), and
@@ -80,15 +114,16 @@ target_link_libraries(rockblock960x PUBLIC atclient)
 # One target for the serial port behind src/at_port.h. CMake compiles the
 # implementation for the platform being built, so applications just link
 # atclient_port and include at_port.h, whatever the target.
-# To add a platform: write ports/<name>/at_port_<name>.c and add a branch.
+# To add a platform: write ports/<name>/at_port_<name>.c, and add its name to
+# RB960X_PORT above and a branch here.
 #
 # Where there is a port, rb960xBegin()/rb960xEnd() (src/rockblock960x_begin.c)
 # are built into rockblock960x on top of it, so applications only need to
 # link rockblock960x. Without one, use rb960xInit() with your own callbacks.
 
-if((CMAKE_SYSTEM_NAME STREQUAL "Linux") OR APPLE)
+if(_rb960x_port STREQUAL "posix")
     set(_rb960x_port_sources ports/posix/at_port_posix.c)
-elseif(WIN32)
+elseif(_rb960x_port STREQUAL "windows")
     set(_rb960x_port_sources ports/windows/at_port_windows.c)
 endif()
 
@@ -99,7 +134,7 @@ if(_rb960x_port_sources)
     target_sources(rockblock960x PRIVATE src/rockblock960x_begin.c)
     target_link_libraries(rockblock960x PUBLIC atclient_port)
 else()
-    message(STATUS "rockblock960x: no AT port for ${CMAKE_SYSTEM_NAME} yet; "
+    message(STATUS "rockblock960x: built without an AT port (${CMAKE_SYSTEM_NAME}); "
                    "atclient_port and the examples are not built")
 endif()
 
