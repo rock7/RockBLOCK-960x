@@ -157,7 +157,7 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>RB960X_OK on success, RB960X_ERR_ARG if <code>rb</code> is NULL, RB960X_ERR_PORT if the port couldn't be opened, or the error from <a class="el" href="rockblock960x_8h.html#a3ceda48bb8e77121445962385fa4cc71" title="Initialise a driver context and identify the connected modem.">rb960xInit()</a>. On any failure the port is closed again. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>RB960X_OK on success, RB960X_ERR_ARG if <code>rb</code> is NULL, RB960X_ERR_PORT if the port couldn't be opened, or the error from <a class="el" href="rockblock960x_8h.html#a3ceda48bb8e77121445962385fa4cc71" title="Initialise a driver context and identify the connected modem.">rb960xInit()</a>. On any failure the port is closed again. On RB960X_ERR_TIMEOUT, <a class="el" href="rockblock960x_8h.html#a47e5685e3f96a3829aad73b265731a8f" title="Count the bytes received from the modem, whatever they were.">rb960xBytesReceived()</a> helps to tell a wiring or power fault from a wrong baud rate. </dd></dl>
 
 </div>
 </div>

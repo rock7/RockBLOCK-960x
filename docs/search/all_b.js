@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['millis_0',['millis',['../util_8h.html#aba8a6f2c44e56a5834a8e32ea9724da4',1,'MILLIS:&#160;util.h'],['../crossplatform_8h.html#a1871228c14c912ca1479cf826ddcb07f',1,'millis(void):&#160;crossplatform.c'],['../crossplatform_8c.html#a1871228c14c912ca1479cf826ddcb07f',1,'millis(void):&#160;crossplatform.c']]],
+  ['millis_0',['millis',['../crossplatform_8h.html#a1871228c14c912ca1479cf826ddcb07f',1,'millis(void):&#160;crossplatform.c'],['../crossplatform_8c.html#a1871228c14c912ca1479cf826ddcb07f',1,'millis(void):&#160;crossplatform.c'],['../util_8h.html#aba8a6f2c44e56a5834a8e32ea9724da4',1,'MILLIS:&#160;util.h']]],
   ['minute_1',['minute',['../structrb960xGnssFix__t.html#ac95365d935faa7e38f17d1d5ee9aa5fe',1,'rb960xGnssFix_t']]],
   ['model_2',['model',['../structrb960x.html#a6e1c659ab7752eda5ba29a69e8d7c78d',1,'rb960x']]],
   ['momsn_3',['momsn',['../structrb960xSbdStatus__t.html#aae7decb236eccd4b9689e103d74c368c',1,'rb960xSbdStatus_t::momsn'],['../structrb960xSessionResult__t.html#a5e719226891886c92fe7b2c212032bed',1,'rb960xSessionResult_t::momsn']]],

@@ -9,5 +9,6 @@ var searchData=
   ['ringalert_6',['ringalert',['../structrb960xSbdStatus__t.html#ab7a2227a1e3e5e9dcb7476bb24a4dd67',1,'rb960xSbdStatus_t::ringAlert'],['../structrb960x.html#a63c42dc9e264ad227a8a4b6bd3331ffa',1,'rb960x::ringAlert']]],
   ['ringcb_7',['ringCb',['../structrb960x.html#aa2afa91c8e88d6490ff0f96a72cd9e7b',1,'rb960x']]],
   ['ringcbuserdata_8',['ringCbUserData',['../structrb960x.html#afcb70794c312dd328fa867d63c93b8c2',1,'rb960x']]],
-  ['ringnotify_9',['ringNotify',['../structrb960x.html#adfaa5b34f29899ef40960ca591b08f48',1,'rb960x']]]
+  ['ringnotify_9',['ringNotify',['../structrb960x.html#adfaa5b34f29899ef40960ca591b08f48',1,'rb960x']]],
+  ['rxbytes_10',['rxBytes',['../structatClient.html#a1df87aeb6bd2d818f922ee2c9eba3145',1,'atClient']]]
 ];

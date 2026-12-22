@@ -195,6 +195,18 @@ Functions</h2></td></tr>
 <tr class="memitem:ad5ba5fbb2e2a62cfac61a092df7679fc" id="r_ad5ba5fbb2e2a62cfac61a092df7679fc"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="rockblock960x_8c.html#ad5ba5fbb2e2a62cfac61a092df7679fc">rb960xMoStatusText</a> (<a class="el" href="rockblock960x_8h.html#ab882801913d04e525c6d1157ad999a52">rb960xMoStatus_t</a> moResult)</td></tr>
 <tr class="memdesc:ad5ba5fbb2e2a62cfac61a092df7679fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Describe an MO status, in the AT command guide's words.  <br /></td></tr>
 <tr class="separator:ad5ba5fbb2e2a62cfac61a092df7679fc"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9567f86843c636d4b14a89ef7af636d2" id="r_a9567f86843c636d4b14a89ef7af636d2"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="rockblock960x_8c.html#a9567f86843c636d4b14a89ef7af636d2">rb960xStatusText</a> (<a class="el" href="rockblock960x_8h.html#a85eef0f82108d5df676e23b41c53c626">rb960xStatus_t</a> status)</td></tr>
+<tr class="memdesc:a9567f86843c636d4b14a89ef7af636d2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Describe a status code, for logging and display.  <br /></td></tr>
+<tr class="separator:a9567f86843c636d4b14a89ef7af636d2"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6bde6088b265b91d797384c1c8cbba17" id="r_a6bde6088b265b91d797384c1c8cbba17"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="rockblock960x_8c.html#a6bde6088b265b91d797384c1c8cbba17">rb960xModelText</a> (<a class="el" href="rockblock960x_8h.html#a670abb30fe28f4d05ba1e5beabf87370">rb960xModel_t</a> model)</td></tr>
+<tr class="memdesc:a6bde6088b265b91d797384c1c8cbba17"><td class="mdescLeft">&#160;</td><td class="mdescRight">Name a model, e.g. "RockBLOCK 9604".  <br /></td></tr>
+<tr class="separator:a6bde6088b265b91d797384c1c8cbba17"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:abc4d09a1e767f449147b077c38dbd72d" id="r_abc4d09a1e767f449147b077c38dbd72d"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="rockblock960x_8c.html#abc4d09a1e767f449147b077c38dbd72d">rb960xRatModeText</a> (<a class="el" href="rockblock960x_8h.html#a98addc62d83f036626196587ca7db2a2">rb960xRatMode_t</a> mode)</td></tr>
+<tr class="memdesc:abc4d09a1e767f449147b077c38dbd72d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Name a RAT mode: "LTE Cat M1" or "Satellite (SBD)".  <br /></td></tr>
+<tr class="separator:abc4d09a1e767f449147b077c38dbd72d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a47e5685e3f96a3829aad73b265731a8f" id="r_a47e5685e3f96a3829aad73b265731a8f"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="rockblock960x_8c.html#a47e5685e3f96a3829aad73b265731a8f">rb960xBytesReceived</a> (const <a class="el" href="rockblock960x_8h.html#a3a18675d0483a2669f325f178ae585be">rb960x_t</a> *rb)</td></tr>
+<tr class="memdesc:a47e5685e3f96a3829aad73b265731a8f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Count the bytes received from the modem, whatever they were.  <br /></td></tr>
+<tr class="separator:a47e5685e3f96a3829aad73b265731a8f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a93a83d2b9dfffae432a4ad1d3d542866" id="r_a93a83d2b9dfffae432a4ad1d3d542866"><td class="memItemLeft" align="right" valign="top"><a class="el" href="rockblock960x_8h.html#a85eef0f82108d5df676e23b41c53c626">rb960xStatus_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="rockblock960x_8c.html#a93a83d2b9dfffae432a4ad1d3d542866">rb960xGetSbdStatus</a> (<a class="el" href="rockblock960x_8h.html#a3a18675d0483a2669f325f178ae585be">rb960x_t</a> *rb, <a class="el" href="structrb960xSbdStatus__t.html">rb960xSbdStatus_t</a> *sbdStatus)</td></tr>
 <tr class="memdesc:a93a83d2b9dfffae432a4ad1d3d542866"><td class="mdescLeft">&#160;</td><td class="mdescRight">Read the state of the SBD buffers and ring alert (AT+SBDSX).  <br /></td></tr>
 <tr class="separator:a93a83d2b9dfffae432a4ad1d3d542866"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -1186,6 +1198,38 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>AT+USATSN: satellite serial number and IMEI (9604). The reply looks like "+USATSN: &lt;serial&gt;[,&lt;sbdImei&gt;]". </p>
+
+</div>
+</div>
+<a id="a47e5685e3f96a3829aad73b265731a8f" name="a47e5685e3f96a3829aad73b265731a8f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a47e5685e3f96a3829aad73b265731a8f">&#9670;&#160;</a></span>rb960xBytesReceived()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint32_t rb960xBytesReceived </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="rockblock960x_8h.html#a3a18675d0483a2669f325f178ae585be">rb960x_t</a> *&#160;</td>
+          <td class="paramname"><em>rb</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Count the bytes received from the modem, whatever they were. </p>
+<p>Counts from the last <a class="el" href="rockblock960x_8h.html#aa2d57aa091f3e9d9b60afea3321fb651" title="Open the serial port and initialise the modem on it.">rb960xBegin()</a> or <a class="el" href="rockblock960x_8h.html#a3ceda48bb8e77121445962385fa4cc71" title="Initialise a driver context and identify the connected modem.">rb960xInit()</a>, and can still be read after either has failed. Use it to see why one returned RB960X_ERR_TIMEOUT:</p><ul>
+<li>0: nothing arrived. Check the power and the wiring, TX and RX first: the RockBLOCK names its pins from the host's side, so its TXD is an input and its RXD an output.</li>
+<li>More than 0: something arrived, but not a reply to "AT". Check the baud rate (115200 for the 9604, 19200 for the 9602 and 9603).</li>
+</ul>
+<p>Wraps at 2^32.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">rb</td><td>Context passed to <a class="el" href="rockblock960x_8h.html#aa2d57aa091f3e9d9b60afea3321fb651" title="Open the serial port and initialise the modem on it.">rb960xBegin()</a> or <a class="el" href="rockblock960x_8h.html#a3ceda48bb8e77121445962385fa4cc71" title="Initialise a driver context and identify the connected modem.">rb960xInit()</a>.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Bytes received, or 0 if <code>rb</code> is NULL. </dd></dl>
 
 </div>
 </div>
@@ -2216,6 +2260,33 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a6bde6088b265b91d797384c1c8cbba17" name="a6bde6088b265b91d797384c1c8cbba17"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6bde6088b265b91d797384c1c8cbba17">&#9670;&#160;</a></span>rb960xModelText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const char * rb960xModelText </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="rockblock960x_8h.html#a670abb30fe28f4d05ba1e5beabf87370">rb960xModel_t</a>&#160;</td>
+          <td class="paramname"><em>model</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Name a model, e.g. "RockBLOCK 9604". </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">model</td><td>Usually <a class="el" href="structrb960x.html#a6e1c659ab7752eda5ba29a69e8d7c78d">rb960x_t::model</a>.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>A constant string; never NULL. "Unknown" for RB960X_MODEL_UNKNOWN or a value that isn't in rb960xModel_t. </dd></dl>
+
+</div>
+</div>
 <a id="ad5ba5fbb2e2a62cfac61a092df7679fc" name="ad5ba5fbb2e2a62cfac61a092df7679fc"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad5ba5fbb2e2a62cfac61a092df7679fc">&#9670;&#160;</a></span>rb960xMoStatusText()</h2>
 
@@ -2483,11 +2554,13 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Service the modem: dispatch URCs, finish asynchronous sessions and poll the signal. </p>
-<p>Never blocks for long. Each call does one of:</p><ul>
+<p>Each call does one of:</p><ul>
 <li>If an asynchronous session is running: checks whether it has finished (or timed out) and, if so, calls its callback.</li>
 <li>Otherwise: reads any pending modem output and dispatches URCs (notably SBDRING, which sets <a class="el" href="structrb960x.html#a63c42dc9e264ad227a8a4b6bd3331ffa">rb960x_t::ringAlert</a>), calls the ring callback if a ring alert is waiting to be reported, then, if a signal callback is set, a poll is due and the ring callback didn't start an asynchronous session, sends AT+CSQF and calls the signal callback.</li>
 </ul>
 <p>Call this regularly from the application's main or idle loop.</p>
+<p>It doesn't wait for a session to finish, but it isn't instant either. The signal poll waits for the reply to AT+CSQF, normally a few milliseconds but up to RB960X_DEFAULT_TIMEOUT_MS if the modem doesn't answer. The callbacks run inside it too, so it also takes as long as they do, including any driver calls they make.</p>
+<p>Don't call it from an interrupt handler, or from one thread or core while another is using the same context.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in,out]</td><td class="paramname">rb</td><td>Initialised context. Does nothing if NULL. </td></tr>
@@ -2572,6 +2645,33 @@ Functions</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="abc4d09a1e767f449147b077c38dbd72d" name="abc4d09a1e767f449147b077c38dbd72d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abc4d09a1e767f449147b077c38dbd72d">&#9670;&#160;</a></span>rb960xRatModeText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const char * rb960xRatModeText </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="rockblock960x_8h.html#a98addc62d83f036626196587ca7db2a2">rb960xRatMode_t</a>&#160;</td>
+          <td class="paramname"><em>mode</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Name a RAT mode: "LTE Cat M1" or "Satellite (SBD)". </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">mode</td><td>Usually <a class="el" href="structrb960x.html#a4a7123175ca548808c6d7e6d0a5e0b95">rb960x_t::ratMode</a>.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>A constant string; never NULL. "Unknown" for RB960X_RAT_UNKNOWN or a value that isn't in rb960xRatMode_t. </dd></dl>
 
 </div>
 </div>
@@ -3002,6 +3102,33 @@ true, ...), which costs credits; the driver never answers a ring by itself.</p>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a9567f86843c636d4b14a89ef7af636d2" name="a9567f86843c636d4b14a89ef7af636d2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9567f86843c636d4b14a89ef7af636d2">&#9670;&#160;</a></span>rb960xStatusText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const char * rb960xStatusText </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="rockblock960x_8h.html#a85eef0f82108d5df676e23b41c53c626">rb960xStatus_t</a>&#160;</td>
+          <td class="paramname"><em>status</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Describe a status code, for logging and display. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">status</td><td>Any rb960xStatus_t.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>A constant string; never NULL. "Unknown status" for a value that isn't in rb960xStatus_t. </dd></dl>
 
 </div>
 </div>

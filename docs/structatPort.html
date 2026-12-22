@@ -109,7 +109,8 @@ Public Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Optional recursive-safe mutex hooks for multi-threaded use. </p>
+<p>Optional mutex hooks, held for the length of one AT command or one <a class="el" href="at__client_8c.html#ae8f503aed41010361d41c7ca8ca080e6">atClientProcess()</a>. URC, line and debug handlers run with the lock held.</p>
+<p>They only keep single commands apart. They don't make the <a class="el" href="structrb960x.html">rb960x</a> driver thread safe: many of its functions send several commands, and its context isn't covered. See the "Threads, cores and interrupts" notes in <a class="el" href="rockblock960x_8h.html" title="RockBLOCK 9602 / 9603 / 9604 driver: public API.">rockblock960x.h</a>. </p>
 
 </div>
 </div>
