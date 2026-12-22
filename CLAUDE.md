@@ -1,6 +1,6 @@
 # RockBLOCK-960x
 
-C driver for RockBLOCK 9602, 9603 and 9604 Iridium modems. A single portable core builds for Arduino, PlatformIO, Linux, macOS and Windows, and Python bindings sit on top through ctypes. README.md is the user guide. This file covers working on the code itself.
+C driver for RockBLOCK 9602, 9603 and 9604 Iridium modems. A single portable core builds for Arduino, PlatformIO, Raspberry Pi Pico (pico-sdk), Linux, macOS and Windows, and Python bindings sit on top through ctypes. README.md is the user guide. This file covers working on the code itself.
 
 ## Build and test
 
@@ -13,7 +13,7 @@ python3 scripts/version.py          # checks the version strings agree
 
 - To run some tests: `ctest --test-dir build -R <regex>`. The suite builds once for each `RB960X_INIT_RAT` setting (SBD and CELLULAR), so a change to init or RAT code can fail in only one of them.
 - The tests use GoogleTest, which CMake fetches. They run against `tests/mock_port.h`, a scripted fake modem with a fake clock, so they need no hardware and timeouts pass instantly.
-- CI (`.github/workflows/ci.yml`) builds and tests on Ubuntu, macOS and Windows (MSVC), and installs the Python package on 3.10 and 3.13. Make sure changes build cleanly with MSVC as well as GCC and Clang.
+- CI (`.github/workflows/ci.yml`) builds and tests on Ubuntu, macOS and Windows (MSVC), and installs the Python package on 3.10 and 3.13. It also builds the Pico example for `pico` and `pico_w`. Make sure changes build cleanly with MSVC as well as GCC and Clang.
 - GCC and Clang builds use `-Wall -Wextra -Wconversion`. Keep them warning-free, and don't silence a warning with a cast without thinking about why it fired.
 
 ## Layout
@@ -24,9 +24,9 @@ python3 scripts/version.py          # checks the version strings agree
 | `src/rockblock960x_config.h` | Compile-time limits and timeouts (`#ifndef` overridable) |
 | `src/at_client.{h,c}` | Generic AT command client (line parsing, URCs, raw binary) |
 | `src/at_port.h` | Serial port abstraction. One port is linked per program |
-| `src/at_port_arduino.cpp`, `ports/posix`, `ports/windows` | Port implementations |
+| `src/at_port_arduino.cpp`, `ports/posix`, `ports/windows`, `ports/pico` | Port implementations |
 | `python/` | ctypes bindings: `_native.py` (prototypes), `__init__.py` (Pythonic wrapper), `rb960x_python.c` (struct and limit helpers) |
-| `examples/` | C command-line examples and an Arduino sketch |
+| `examples/` | C command-line examples, Arduino sketches and a pico-sdk project (`examples/pico/`) |
 | `tests/` | GoogleTest suites and the mock port |
 | `docs/` | Generated Doxygen HTML, committed for GitHub Pages. Don't edit by hand |
 
@@ -38,7 +38,8 @@ Follow the style already in `src/`:
 - Use a single exit point: a `status` variable that is checked before each step, and one `return` at the end. Write comparisons out in full (`ptr != NULL`, `x == true`) and give literals a `U` suffix where unsigned.
 - Allman braces, 4-space indent, camelCase. Public names carry an `rb960x`/`RB960X_` prefix, and AT client names carry `atClient`/`AT_`.
 - Don't use dynamic allocation or platform headers in `src/` (apart from the Arduino port). The core has to build on small microcontrollers.
-- Get time through `MILLIS()`/`DELAY_MS` (`crossplatform.h`) so the tests can control the clock.
+- Get time through `MILLIS()`/`DELAY_MS` (`util.h`) so the tests can control the clock. A port for a platform `util.h` doesn't know supplies them in a header named by `RB960X_PLATFORM_HEADER`.
+- No floating point in `src/`, `ports/` or the microcontroller examples (including `%f`): many targets have no FPU. Use scaled integers, as `rb960xGnssFix_t` does. CI checks the Pico build for it.
 - Document every public symbol with Doxygen comments in the header. Comments should explain the modem behaviour behind the code (timing, quirks), not restate it.
 
 ## Adding or changing a public API function
@@ -61,9 +62,16 @@ The same repo is the Arduino library (`library.properties`) and the PlatformIO l
 - **Examples:** Arduino sketches go in their own folder (`examples/<Name>/<Name>.ino`). The C examples in `examples/*.c` are for desktop builds only.
 - **Versions:** both manifests carry the version. Change it only with `scripts/version.py`.
 
+## Raspberry Pi Pico
+
+`ports/pico` is the pico-sdk port. The top-level `CMakeLists.txt` hands over to `ports/pico/CMakeLists.txt` when it finds `pico_stdlib` (or `RB960X_PORT=pico`), which defines `rockblock960x` as an INTERFACE library, like the SDK's own. It lists the driver's sources itself, so update it when adding one to `src/`.
+
+- **Build check:** `PICO_SDK_PATH=... cmake -S examples/pico -B build-pico && cmake --build build-pico`. Works with pico-sdk 1.5.1 and 2.x; keep to APIs both have.
+- **Receive buffer:** only the UART interrupt writes `head`, and only the reader writes `tail`, so there is no lock. Keep it that way.
+
 ## Before opening a PR
 
-CI only builds and tests the C library and does a smoke install of the Python package. Check these yourself:
+CI only builds and tests the C library, builds the Pico example and does a smoke install of the Python package. Check these yourself:
 
 - **Version:** `python3 scripts/version.py` passes.
 - **Docs:** `docs/` is regenerated if the public API or its comments changed.

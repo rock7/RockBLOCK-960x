@@ -5,7 +5,7 @@
 
 Official C and Python library for the RockBLOCK 9602, 9603 and 9604 Iridium SBD modems, maintained by [Ground Control](https://www.groundcontrol.com).
 
-- Runs on Linux, macOS, Windows, Arduino and PlatformIO
+- Runs on Linux, macOS, Windows, Arduino, PlatformIO and Raspberry Pi Pico (pico-sdk)
 - Python bindings built from the same C code
 - Hardware documentation: [RockBLOCK 9604](https://docs.groundcontrol.com/iot/rockblock-9604), [RockBLOCK 9602/9603](https://docs.groundcontrol.com/iot/rockblock)
 
@@ -260,6 +260,8 @@ rb.begin("/dev/ttyUSB0", baud=115200, debug=debug)
 - **Every session can cost credits:** this includes a session that only checks the mailbox. The library never starts one by itself.
 - **Every session also checks for MT messages:** a message it receives is left in the modem's MT buffer. Read it (or clear it) before the next session, which would otherwise erase it. Until then, sessions return `RB960X_ERR_MT_UNREAD`.
 - **Blocking:** most calls return quickly, but `rb960xInitiateSession()` waits for the session to finish, which can take a minute or more. To keep your program running meanwhile, use `rb960xInitiateSessionAsync()` and call `rb960xProcess()` regularly (`initiate_session_async()` and `process()` in Python). See `examples/sbd_send_async.c` and `python/examples/send_receive_async.py`.
+- **One thread at a time:** the library isn't thread safe. Use each `rb960x_t` from one thread or core, and never from an interrupt handler. Callbacks run inside `rb960xProcess()`, which doesn't return until they do.
+- **No reply from the modem:** if `rb960xBegin()` returns `RB960X_ERR_TIMEOUT`, `rb960xBytesReceived()` (`bytes_received` in Python) narrows it down. 0 means nothing arrived, so check the power and wiring; the RockBLOCK's TXD pin is an input and its RXD an output. More than 0 usually means the wrong baud rate. `rb960xStatusText()` (`status_text()`) describes any status code.
 - **Retrying is up to you:** a session makes one attempt. If it fails, `rb960xMoStatusText()` (`result.mo_status_text` in Python) says why. `rb960xSessionReady()` (`session_ready()`) is a quick, free check that a session is worth attempting now.
 - **Settings:** the limits and timeouts in `src/rockblock960x_config.h` can be changed without editing the file, e.g. `-DRB960X_SBD_SESSION_TIMEOUT_S=120`, or `build_flags` in `platformio.ini`.
 
@@ -411,6 +413,32 @@ Both block for the length of the pulse (`RB960X_PWR_ON_PULSE_MS`, `RB960X_PWR_OF
 
 On the Nano ESP32, `Serial1` has to be given its pins: `Serial1.begin(115200, SERIAL_8N1, D0, D1)`.
 
+## Raspberry Pi Pico
+
+For the [pico-sdk](https://github.com/raspberrypi/pico-sdk). Add this repository to your project (e.g. as a git submodule), then in `CMakeLists.txt`, after `pico_sdk_init()`:
+
+```cmake
+add_subdirectory(RockBLOCK-960x)
+target_link_libraries(my_app PRIVATE pico_stdlib rockblock960x)
+```
+
+Pass `rb960xBegin()` the UART and its GPIO numbers:
+
+```c
+#include "rockblock960x.h"
+
+static rb960x_t rb;
+static const atPortPicoUart_t modemUart = { .uart = 1, .txPin = 4, .rxPin = 5 };
+
+rb960xBegin(&rb, &modemUart, 115200, NULL, NULL); // 19200 for a 9602/9603
+```
+
+- **Wiring:** the RockBLOCK names its pins from the host's side, so the Pico's TX goes to TXD (pin 10 on the 9604) and its RX to RXD (pin 12). [`examples/pico`](examples/pico) has a full wiring table and a complete project to build.
+- **Pins:** `rb960xBegin()` returns `RB960X_ERR_PORT` if the pins don't belong to that UART, or if something else is using its interrupt. The pico-sdk uses UART0 on GPIO 0 and 1 for stdio by default, so UART1 is the easier choice.
+- **Receive buffer:** an interrupt stores incoming bytes, so your program can be busy while they arrive. `atPortPicoLostBytes()` counts any that didn't fit; if it isn't 0, raise `RB960X_PICO_RX_BUF_SIZE` (default 1024, a power of two).
+- **Settings:** override them, and the limits in `src/rockblock960x_config.h`, with `target_compile_definitions(my_app PRIVATE RB960X_SBD_SESSION_TIMEOUT_S=120)`.
+- **Second core:** the interrupt runs on the core that called `rb960xBegin()`. Make every other call from that core too.
+
 ## Using it in your own CMake project
 
 Add this repository to yours (e.g. as a git submodule), then:
@@ -426,6 +454,8 @@ target_link_libraries(my_app PRIVATE rockblock960x)
 ```
 
 The library's examples, tests and Python library aren't built this way.
+
+The serial port is chosen for the platform. Set `RB960X_PORT` to `posix`, `windows`, `pico` or `none` to choose it yourself; with `none`, use `rb960xInit()` with your own callbacks. To add a port for another microcontroller, see the notes in `src/at_port.h`, and `ports/pico` for an example.
 
 ## Documentation
 
