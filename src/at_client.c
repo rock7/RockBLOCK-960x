@@ -693,7 +693,6 @@ atStatus_t atClientWaitFor(atClient_t *client, const char *pattern,
 
             if (n < 0)
             {
-                atUnlock(client);
                 status = AT_ERR_IO;
                 break;
             }
@@ -708,7 +707,6 @@ atStatus_t atClientWaitFor(atClient_t *client, const char *pattern,
                 matched++;
                 if (matched == patLen)
                 {
-                    atUnlock(client);
                     status = AT_OK;
                     break;
                 }
