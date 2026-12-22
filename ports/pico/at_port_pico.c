@@ -209,14 +209,18 @@ int atPortOpen(atPortHandle_t *p, atPortDevice_t device, uint32_t baud)
     pp->tail = 0U;
     pp->lost = 0U;
 
-    /* 8N1 with no flow control. Set up before the pins are handed over, so
-     * TX goes straight to its idle level. */
+    /* Connect RX before the UART starts. Until a pin is connected the UART
+     * sees its input as low, which it takes for a start bit, and a stray
+     * byte arrives. The pull-up holds RX at its idle level, so an
+     * unconnected pin doesn't pick up noise. Either would look like a modem
+     * at the wrong baud rate. */
+    gpio_pull_up(pp->rxPin);
+    gpio_set_function(pp->rxPin, GPIO_FUNC_UART);
+
+    /* 8N1 with no flow control. TX is connected afterwards, so it goes
+     * straight to its idle level. */
     (void)uart_init(uart, baud);
     gpio_set_function(pp->txPin, GPIO_FUNC_UART);
-    gpio_set_function(pp->rxPin, GPIO_FUNC_UART);
-    /* Hold RX at its idle level, so an unconnected pin doesn't pick up
-     * noise and look like a modem at the wrong baud rate. */
-    gpio_pull_up(pp->rxPin);
 
     irq_set_exclusive_handler(irq, (device->uart == 0U) ? uart0Isr : uart1Isr);
     irq_set_enabled(irq, true);
