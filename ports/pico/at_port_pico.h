@@ -33,6 +33,9 @@ extern "C" {
  * TX and RX don't have to come from the same pair. Some of these GPIOs have
  * other jobs on a Pico board, so check its pinout. By default the pico-sdk
  * uses UART0 on GPIO 0 and 1 for stdio.
+ *
+ * Both pins keep their pull-ups on after the port is closed, so the modem
+ * sees an idle line.
  */
 typedef struct
 {

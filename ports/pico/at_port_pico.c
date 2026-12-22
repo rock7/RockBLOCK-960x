@@ -218,8 +218,11 @@ int atPortOpen(atPortHandle_t *p, atPortDevice_t device, uint32_t baud)
     gpio_set_function(pp->rxPin, GPIO_FUNC_UART);
 
     /* 8N1 with no flow control. TX is connected afterwards, so it goes
-     * straight to its idle level. */
+     * straight to its idle level. The pull-up stays on after the port is
+     * closed and keeps TX there. Without it TX drops low until the port is
+     * opened again, and the modem can miss the first command. */
     (void)uart_init(uart, baud);
+    gpio_pull_up(pp->txPin);
     gpio_set_function(pp->txPin, GPIO_FUNC_UART);
 
     irq_set_exclusive_handler(irq, (device->uart == 0U) ? uart0Isr : uart1Isr);
