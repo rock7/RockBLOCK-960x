@@ -1,0 +1,138 @@
+name: publish
+
+# Builds the Python wheels and publishes them.
+# - Pushing a tag such as v0.1.0 publishes to PyPI and creates a GitHub
+#   release.
+# - Running it by hand only builds the wheels, unless TestPyPI is ticked.
+#
+# Publishing uses PyPI's trusted publishing, so there is no token to store.
+# PyPI and TestPyPI must each list this repository, this file's name and the
+# environment below as a publisher of rockblock960x.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      testpypi:
+        description: Publish to TestPyPI
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check every file has the same version
+        run: python3 scripts/version.py
+
+      - name: Check the tag matches it
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' python/pyproject.toml)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but the version is $version"
+            exit 1
+          fi
+
+  wheels:
+    name: Wheel (${{ matrix.wheel }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, wheel: manylinux_x86_64 }
+          - { os: ubuntu-latest, wheel: musllinux_x86_64 }
+          - { os: ubuntu-24.04-arm, wheel: manylinux_aarch64 }
+          - { os: ubuntu-24.04-arm, wheel: musllinux_aarch64 }
+          - { os: macos-26-intel, wheel: macosx_x86_64 }
+          - { os: macos-latest, wheel: macosx_arm64 }
+          - { os: windows-latest, wheel: win_amd64 }
+
+    steps:
+      - uses: actions/checkout@v6
+
+      # Builds one wheel, then tests it on the oldest and newest Python. See
+      # [tool.cibuildwheel] in python/pyproject.toml.
+      - name: Build and test
+        uses: pypa/cibuildwheel@v4.4.0
+        with:
+          package-dir: python
+        env:
+          CIBW_BUILD: "cp310-${{ matrix.wheel }} cp314-${{ matrix.wheel }}"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheel-${{ matrix.wheel }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  testpypi:
+    name: Publish to TestPyPI
+    if: github.event_name == 'workflow_dispatch' && inputs.testpypi
+    needs: wheels
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/rockblock960x
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  pypi:
+    name: Publish to PyPI
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: wheels
+    runs-on: ubuntu-latest
+    environment:
+      name: release
+      url: https://pypi.org/p/rockblock960x
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    name: Create the GitHub release
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/*.whl
+          --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          --title "Release $GITHUB_REF_NAME"

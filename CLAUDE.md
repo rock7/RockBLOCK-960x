@@ -69,6 +69,16 @@ The same repo is the Arduino library (`library.properties`) and the PlatformIO l
 - **Build check:** `PICO_SDK_PATH=... cmake -S examples/pico -B build-pico && cmake --build build-pico`. Works with pico-sdk 1.5.1 and 2.x; keep to APIs both have.
 - **Receive buffer:** only the UART interrupt writes `head`, and only the reader writes `tail`, so there is no lock. Keep it that way.
 
+## Releasing the Python package
+
+`.github/workflows/publish.yml` builds one wheel per platform and publishes them to PyPI as `rockblock960x`. PyPI never accepts the same version twice, so check before tagging.
+
+1. Run `python3 scripts/version.py set X.Y.Z`, then get that merged to `master`.
+2. Optionally run the workflow by hand with TestPyPI ticked, and install the result from there.
+3. Tag the merge commit `vX.Y.Z` and push the tag. That publishes to PyPI and creates the GitHub release. The workflow stops if the tag and the version differ.
+
+`python/README.md` is the PyPI page, so use absolute links in it. `python/tests/smoke.py` is run against every wheel.
+
 ## Before opening a PR
 
 CI only builds and tests the C library, builds the Pico example and does a smoke install of the Python package. Check these yourself:

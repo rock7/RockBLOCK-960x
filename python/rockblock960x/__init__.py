@@ -21,7 +21,8 @@ retrying is up to you. For the async session, set_ring_callback() and
 set_signal_callback(), call process() regularly from your main loop; the
 callbacks run inside it.
 
-Build the shared library first, from the repo root:
+pip installs the shared library with the package. To run from a checkout
+without installing, build it first, from the repo root:
 
     cmake -B build && cmake --build build
 """
