@@ -203,6 +203,10 @@ if(RB960X_BUILD_PYTHON)
         install(TARGETS rockblock960x_python
             LIBRARY DESTINATION rockblock960x COMPONENT python
             RUNTIME DESTINATION rockblock960x COMPONENT python)
+        # The MIT licence has to go with every copy. It is outside python/,
+        # so scikit-build-core doesn't pick it up.
+        install(FILES LICENSE
+            DESTINATION ${SKBUILD_METADATA_DIR}/licenses COMPONENT python)
     endif()
 endif()
 

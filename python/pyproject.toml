@@ -9,9 +9,9 @@
 #   pip wheel ./python -w dist            # build a wheel to hand round
 #   pip install "git+https://<repo-url>#subdirectory=python"
 #
-# The C sources live outside this directory (cmake.source-dir = ".."), so
-# install from a checkout or git URL; an sdist built from here alone would
-# be missing them.
+# .github/workflows/publish.yml builds the wheels for PyPI. Only wheels are
+# published: the C sources live outside this directory (cmake.source-dir =
+# ".."), so an sdist built from here would be missing them.
 
 [build-system]
 requires = ["scikit-build-core>=0.10"]
@@ -20,14 +20,33 @@ build-backend = "scikit_build_core.build"
 [project]
 name = "rockblock960x"
 version = "0.1.0"  # managed by scripts/version.py — do not edit by hand
-description = "Python bindings for the RockBLOCK-960x Iridium SBD modem library"
-readme = { text = "Python bindings for RockBLOCK 9602/9603/9604 Iridium SBD modems.", content-type = "text/plain" }
+description = "Official Python library for the RockBLOCK 9602, 9603 and 9604 Iridium SBD modems"
+readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
+authors = [{ name = "Ground Control" }]
+keywords = ["rockblock", "iridium", "sbd", "satellite", "modem", "9602", "9603", "9604"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C",
+    "Programming Language :: Python :: 3",
+    "Topic :: Communications",
+]
 dependencies = [
     # The serial port the driver's callbacks are implemented on.
     "pyserial>=3.5",
 ]
+
+[project.urls]
+Homepage = "https://www.groundcontrol.com"
+Documentation = "https://docs.groundcontrol.com/iot/rockblock-9604"
+Source = "https://github.com/rock7/RockBLOCK-960x"
+Examples = "https://github.com/rock7/RockBLOCK-960x/tree/master/python/examples"
+Issues = "https://github.com/rock7/RockBLOCK-960x/issues"
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"
@@ -41,3 +60,9 @@ wheel.packages = ["rockblock960x"]
 # Loaded with ctypes, not imported as an extension module, so one wheel
 # works for every Python 3 version (still one per OS/architecture).
 wheel.py-api = "py3"
+
+[tool.cibuildwheel]
+# The wheel built for the first Python is reused for the others, so these only
+# choose which versions it is tested on.
+build = ["cp310-*", "cp314-*"]
+test-command = "python {package}/tests/smoke.py"

@@ -1,6 +1,7 @@
 # RockBLOCK-960x
 
 [![CI](https://github.com/rock7/RockBLOCK-960x/actions/workflows/ci.yml/badge.svg)](https://github.com/rock7/RockBLOCK-960x/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/rockblock960x.svg)](https://pypi.org/project/rockblock960x/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Official C and Python library for the RockBLOCK 9602, 9603 and 9604 Iridium SBD modems, maintained by [Ground Control](https://www.groundcontrol.com).
@@ -287,7 +288,17 @@ All take `-d <serial device>`, `-b <baud>` (default 115200; use 19200 for a 9602
 
 ## Python
 
-Python 3.10 or later, CMake and a C compiler (on Windows, Visual Studio as below). From the repository root:
+Python 3.10 or later:
+
+```sh
+pip install rockblock960x
+```
+
+This needs no compiler on 64-bit Linux (x86-64 or ARM64), macOS or Windows (x64). On anything else, such as 32-bit Raspberry Pi OS or Windows on ARM, build it from source.
+
+### Building the Python library from source
+
+Needs CMake and a C compiler (on Windows, Visual Studio as below). From the repository root:
 
 ```sh
 pip install ./python
@@ -299,9 +310,9 @@ Or straight from GitHub:
 pip install "git+https://github.com/rock7/RockBLOCK-960x#subdirectory=python"
 ```
 
-### On Windows
+#### On Windows
 
-The bindings are a native DLL that is compiled while pip installs them, so it must be built for the **same architecture as your Python**: a 64-bit Python needs a 64-bit (x64) build. Run `pip install` from the **x64 Native Tools Command Prompt for VS** (search the Start menu for it; on Windows on ARM use the **ARM64** one), *not* the plain *Developer Command Prompt for VS*, which defaults to 32-bit and produces a DLL your 64-bit Python can't load.
+When built from source, the bindings are a native DLL that is compiled while pip installs them, so it must be built for the **same architecture as your Python**: a 64-bit Python needs a 64-bit (x64) build. Run `pip install` from the **x64 Native Tools Command Prompt for VS** (search the Start menu for it; on Windows on ARM use the **ARM64** one), *not* the plain *Developer Command Prompt for VS*, which defaults to 32-bit and produces a DLL your 64-bit Python can't load.
 
 A mismatch isn't caught at install time; it surfaces later, the first time you `import rockblock960x`:
 
